@@ -1,0 +1,79 @@
+import { createContext, useContext, useEffect, useState, useCallback, useMemo } from "react";
+import { authService } from "../services/authService";
+import { clearAuth, getToken } from "../services/api";
+
+const AuthContext = createContext(null);
+
+export function AuthProvider({ children }) {
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [authError, setAuthError] = useState(null);
+
+  const loadUser = useCallback(async () => {
+    try {
+      const u = await authService.me();
+      setUser(u || null);
+      setAuthError(null);
+      return u;
+    } catch (e) {
+      setUser(null);
+      // Stale / revoked / expired token: drop it.
+      if (e.status === 401 || e.status === 403) clearAuth();
+      setAuthError(e.message || "Failed to load user");
+      return null;
+    }
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function bootstrap() {
+      if (getToken()) {
+        await loadUser();
+      } else {
+        setLoading(false);
+        return;
+      }
+      if (!cancelled) setLoading(false);
+    }
+    bootstrap();
+    return () => { cancelled = true; };
+  }, [loadUser]);
+
+  const login = useCallback((data) => {
+    const u = data?.user || data || null;
+    setUser(u);
+    setAuthError(null);
+  }, []);
+
+  // Global 401 signal from API layer
+  useEffect(() => {
+    const onUnauthorized = () => { setUser(null); setAuthError("Session expired"); };
+    window.addEventListener("duelcode:unauthorized", onUnauthorized);
+    return () => window.removeEventListener("duelcode:unauthorized", onUnauthorized);
+  }, []);
+
+  const logout = useCallback(async () => {
+    await authService.logout();
+    setUser(null);
+  }, []);
+
+  const value = useMemo(() => ({
+    user,
+    loading,
+    authError,
+    isAuthenticated: !!user,
+    login,
+    logout,
+    refreshUser: loadUser,
+    isAdmin: !!(user && Array.isArray(user.roles) && user.roles.includes("ROLE_ADMIN")),
+    role: user?.role || null,
+  }), [user, loading, authError, login, logout, loadUser]);
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth() {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error("useAuth must be used within an AuthProvider");
+  return ctx;
+}

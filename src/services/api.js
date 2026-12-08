@@ -1,0 +1,184 @@
+import axios from "axios";
+
+/**
+ * Centralized HTTP client for the DuelCode Spring Boot backend.
+ *
+ * - Base URL from VITE_API_URL (default http://localhost:8080)
+ * - Bearer token (app JWT issued by backend; never Google/Judge0 tokens)
+ * - Backend envelope: ApiResponse { success, status, message, data, timestamp }
+ * - Normalized errors: { message, status, payload, fieldErrors, networkError }
+ */
+
+export const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:8080";
+
+export const TOKEN_KEY = "duelcode_token";
+export const USER_KEY = "duelcode_user";
+
+const http = axios.create({
+  baseURL: API_BASE,
+  timeout: 30000,
+  headers: { "Content-Type": "application/json" },
+});
+
+// ---------- session persistence ----------
+
+export function getToken() {
+  if (typeof localStorage === "undefined") return null;
+  return localStorage.getItem(TOKEN_KEY);
+}
+
+export function setToken(token) {
+  if (typeof localStorage === "undefined") return;
+  if (token) localStorage.setItem(TOKEN_KEY, token);
+  else localStorage.removeItem(TOKEN_KEY);
+}
+
+export function getUser() {
+  if (typeof localStorage === "undefined") return null;
+  try {
+    const raw = localStorage.getItem(USER_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function setUser(user) {
+  if (typeof localStorage === "undefined") return;
+  if (user) localStorage.setItem(USER_KEY, JSON.stringify(user));
+  else localStorage.removeItem(USER_KEY);
+}
+
+export function clearAuth() {
+  setToken(null);
+  setUser(null);
+}
+
+export function authHeaders() {
+  const token = getToken();
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+// ---------- interceptors ----------
+
+http.interceptors.request.use((config) => {
+  const token = getToken();
+  if (token) {
+    config.headers = config.headers || {};
+    config.headers.Authorization = `Bearer ${token}`;
+  }
+  return config;
+});
+
+function normalizeError(error) {
+  if (axios.isCancel?.(error)) {
+    const err = new Error("Request cancelled");
+    err.cancelled = true;
+    return err;
+  }
+  if (error?.response) {
+    const { status, data } = error.response;
+    const body = data && typeof data === "object" ? data : null;
+    let message =
+      (body && (body.message || body.error)) ||
+      (typeof data === "string" && data) ||
+      error.response.statusText ||
+      `Request failed (${status})`;
+    // Validation failures: data holds { field: message }
+    let fieldErrors = null;
+    if (body && body.success === false && body.data && typeof body.data === "object" && !Array.isArray(body.data)) {
+      fieldErrors = body.data;
+      const first = Object.values(fieldErrors)[0];
+      if (!body.message || body.message === "Validation failed") message = first || message;
+    }
+    if (status === 429) message = body?.message || "Too many requests. Please slow down.";
+    const err = new Error(message);
+    err.status = status;
+    err.payload = body;
+    err.fieldErrors = fieldErrors;
+    return err;
+  }
+  if (error?.request) {
+    const err = new Error(
+      error.code === "ECONNABORTED"
+        ? "Request timed out. The server may be busy; please retry."
+        : "Cannot reach the DuelCode server. Check your connection."
+    );
+    err.status = 0;
+    err.networkError = true;
+    err.timeout = error.code === "ECONNABORTED";
+    return err;
+  }
+  return error instanceof Error ? error : new Error(String(error));
+}
+
+http.interceptors.response.use(
+  (res) => res,
+  (error) => {
+    const status = error?.response?.status;
+    const url = error?.config?.url || "";
+    const isLoginAttempt = url.includes("/api/auth/login") || url.includes("/api/auth/register");
+    if (status === 401 && !isLoginAttempt) {
+      // Session expired / revoked / invalid: drop stale credentials.
+      clearAuth();
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("duelcode:unauthorized"));
+      }
+    }
+    return Promise.reject(normalizeError(error));
+  }
+);
+
+// ---------- request helpers ----------
+
+function cleanParams(params) {
+  if (!params) return undefined;
+  const out = {};
+  Object.entries(params).forEach(([k, v]) => {
+    if (v !== undefined && v !== null && v !== "") out[k] = v;
+  });
+  return out;
+}
+
+async function request(config) {
+  const res = await http.request(config);
+  return res.data;
+}
+
+export const api = {
+  get(path, params) {
+    return request({ method: "GET", url: path, params: cleanParams(params) });
+  },
+  post(path, body, params) {
+    return request({ method: "POST", url: path, data: body ?? {}, params: cleanParams(params) });
+  },
+  put(path, body, params) {
+    return request({ method: "PUT", url: path, data: body ?? {}, params: cleanParams(params) });
+  },
+  patch(path, body, params) {
+    return request({ method: "PATCH", url: path, data: body ?? {}, params: cleanParams(params) });
+  },
+  del(path, params) {
+    return request({ method: "DELETE", url: path, params: cleanParams(params) });
+  },
+};
+
+/**
+ * Unwrap ApiResponse.data. Returns null when `data` is null/absent.
+ * Works with raw payloads too (returns `res` when no `data` key exists).
+ */
+export function unwrap(res) {
+  if (res == null) return null;
+  if (typeof res === "object" && "data" in res) return res.data ?? null;
+  return res;
+}
+
+/** Unwrap a Spring `Page`. Returns { content, totalElements, totalPages, page, size, ... }. */
+export function unwrapPage(res) {
+  const data = unwrap(res);
+  if (!data) return { content: [], totalElements: 0, totalPages: 0, number: 0, size: 0 };
+  if (Array.isArray(data)) return { content: data, totalElements: data.length, totalPages: 1, number: 0, size: data.length };
+  return { ...data, content: data.content || [] };
+}
+
+export default api;
