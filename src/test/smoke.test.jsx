@@ -30,20 +30,17 @@ import Challenges from '../pages/Challenges/Challenges';
 import ChallengeRoom from '../pages/ChallengeRoom/ChallengeRoom';
 import Settings from '../pages/Settings/Settings';
 import Landing from '../pages/Landing/Landing';
-import Login from '../pages/Auth/Login';
-import Register from '../pages/Auth/Register';
 import Sidebar from '../components/layout/Sidebar';
+import { AuthModalProvider } from '../context/AuthModalContext';
 
 function renderAt(el, path = '/') {
-  return render(<MemoryRouter initialEntries={[path]}>{el}</MemoryRouter>);
+  return render(<MemoryRouter initialEntries={[path]}><AuthModalProvider>{el}</AuthModalProvider></MemoryRouter>);
 }
 
 beforeEach(() => vi.clearAllMocks());
 
 describe('render smoke tests', () => {
   it('Landing renders', () => { renderAt(<Landing />); expect(screen.getAllByText(/DuelCode|Master your code/i).length).toBeGreaterThan(0); });
-  it('Login renders', () => { renderAt(<Login />, '/login'); expect(screen.getByRole('button', { name: /Sign in/i })).toBeInTheDocument(); });
-  it('Register renders', () => { renderAt(<Register />, '/register'); expect(screen.getByRole('button', { name: /Create account/i })).toBeInTheDocument(); });
   it('Sidebar renders (Avatar/cn)', () => { renderAt(<Sidebar />); expect(screen.getByText('Dashboard')).toBeInTheDocument(); });
   it('Dashboard renders empty state', async () => { renderAt(<Dashboard />, '/dashboard'); expect(await screen.findByText('Problems solved')).toBeInTheDocument(); });
   it('QuestionList renders empty', async () => { renderAt(<QuestionList />, '/questions'); expect(await screen.findByText(/No problems match/i)).toBeInTheDocument(); });

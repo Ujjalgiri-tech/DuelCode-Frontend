@@ -1,10 +1,17 @@
-import { createBrowserRouter, RouterProvider, Navigate } from "react-router-dom";
+import { useEffect } from "react";
+import { createBrowserRouter, RouterProvider, Navigate, Outlet } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { useAuthModal } from "../context/useAuthModal";
+import { AuthModal } from "../components/auth/AuthModal";
+import LevelsPage from "../pages/Levels/LevelsPage";
+import LevelDetailPage from "../pages/LevelDetail/LevelDetailPage";
 import LandingPage from "../pages/Landing/Landing";
-import LoginPage from "../pages/Auth/Login";
-import RegisterPage from "../pages/Auth/Register";
 import OAuthCallbackPage from "../pages/Auth/OAuthCallback";
+import EmailOtpLoginPage from "../pages/Auth/EmailOtpLogin";
+import OtpVerificationPage from "../pages/Auth/OtpVerification";
 import DashboardPage from "../pages/Dashboard/Dashboard";
+import MyLearningPage from "../pages/Learning/MyLearning";
+import MyProgressPage from "../pages/Progress/MyProgress";
 import QuestionsPage from "../pages/Questions/QuestionList";
 import QuestionDetailPage from "../pages/Questions/QuestionDetail";
 import SolvedPage from "../pages/Solved/Solved";
@@ -29,10 +36,32 @@ export function AppRoutes() {
   return <RouterProvider router={router} />;
 }
 
+/**
+ * Root layout INSIDE the router context.
+ *
+ * AuthModal must live here (not as a sibling of RouterProvider in App.jsx):
+ * its forms call useNavigate(), which throws "useNavigate() may be used only
+ * in the context of a <Router>" when rendered outside RouterProvider — that
+ * crash unmounted the entire app the moment the modal opened.
+ */
+function RootLayout() {
+  return (
+    <>
+      <Outlet />
+      <AuthModal />
+    </>
+  );
+}
+
 function RequireAdmin({ children, activeKey }) {
   const { isAdmin, loading, user } = useAuth();
+  const { openLogin } = useAuthModal();
+  const needsLogin = !loading && !user;
+
+  useEffect(() => { if (needsLogin) openLogin(); }, [needsLogin, openLogin]);
+
   if (loading) return null;
-  if (!user) return <Navigate to="/login" replace />;
+  if (!user) return null; // shared auth modal is open; no navigation
   if (!isAdmin) return <Navigate to="/dashboard" replace />;
   return <AdminLayout activeKey={activeKey}>{children}</AdminLayout>;
 }
@@ -45,33 +74,59 @@ function ProtectedLayout({ children }) {
   );
 }
 
+/**
+ * Legacy inbound links to the removed standalone auth pages.
+ * They render the current landing page and open the shared modal
+ * instead of showing a separate full-page login / register screen.
+ * No navigation occurs when opening the modal.
+ */
+function LegacyAuthRoute({ mode }) {
+  const { openLogin, openRegister } = useAuthModal();
+  useEffect(() => {
+    if (mode === "register") openRegister();
+    else openLogin();
+  }, [mode, openLogin, openRegister]);
+  return <LandingPage />;
+}
+
 const router = createBrowserRouter([
-  { path: "/", element: <LandingPage /> },
-  { path: "/login", element: <LoginPage /> },
-  { path: "/register", element: <RegisterPage /> },
-  { path: "/auth/callback", element: <OAuthCallbackPage /> },
-  { path: "/auth/error", element: <OAuthCallbackPage /> },
+  {
+    element: <RootLayout />,
+    children: [
+      { path: "/", element: <LandingPage /> },
+      { path: "/login", element: <LegacyAuthRoute mode="login" /> },
+      { path: "/register", element: <LegacyAuthRoute mode="register" /> },
+      { path: "/auth/callback", element: <OAuthCallbackPage /> },
+      { path: "/auth/error", element: <OAuthCallbackPage /> },
+      { path: "/auth/otp-login", element: <EmailOtpLoginPage /> },
+      { path: "/auth/otp-verify", element: <OtpVerificationPage /> },
 
-  { path: "/dashboard", element: <ProtectedLayout><DashboardPage /></ProtectedLayout> },
-  { path: "/questions", element: <ProtectedLayout><QuestionsPage /></ProtectedLayout> },
-  { path: "/questions/:id", element: <ProtectedLayout><QuestionDetailPage /></ProtectedLayout> },
-  { path: "/solved", element: <ProtectedLayout><SolvedPage /></ProtectedLayout> },
-  { path: "/submissions", element: <ProtectedLayout><SubmissionsPage /></ProtectedLayout> },
-  { path: "/profile", element: <ProtectedLayout><ProfilePage /></ProtectedLayout> },
-  { path: "/leaderboard", element: <ProtectedLayout><LeaderboardPage /></ProtectedLayout> },
-  { path: "/challenges", element: <ProtectedLayout><ChallengesPage /></ProtectedLayout> },
-  { path: "/challenges/:id", element: <ProtectedLayout><ChallengeRoomPage /></ProtectedLayout> },
-  { path: "/settings", element: <ProtectedLayout><SettingsPage /></ProtectedLayout> },
+      { path: "/dashboard", element: <ProtectedLayout><DashboardPage /></ProtectedLayout> },
+      { path: "/learning", element: <ProtectedLayout><MyLearningPage /></ProtectedLayout> },
+      { path: "/progress", element: <ProtectedLayout><MyProgressPage /></ProtectedLayout> },
+      { path: "/questions", element: <ProtectedLayout><QuestionsPage /></ProtectedLayout> },
+      { path: "/questions/:id", element: <ProtectedLayout><QuestionDetailPage /></ProtectedLayout> },
+      { path: "/solved", element: <ProtectedLayout><SolvedPage /></ProtectedLayout> },
+      { path: "/submissions", element: <ProtectedLayout><SubmissionsPage /></ProtectedLayout> },
+      { path: "/profile", element: <ProtectedLayout><ProfilePage /></ProtectedLayout> },
+      { path: "/leaderboard", element: <ProtectedLayout><LeaderboardPage /></ProtectedLayout> },
+      { path: "/challenges", element: <ProtectedLayout><ChallengesPage /></ProtectedLayout> },
+      { path: "/challenges/:id", element: <ProtectedLayout><ChallengeRoomPage /></ProtectedLayout> },
+      { path: "/levels", element: <ProtectedLayout><LevelsPage /></ProtectedLayout> },
+      { path: "/levels/:level", element: <ProtectedLayout><LevelDetailPage /></ProtectedLayout> },
+      { path: "/settings", element: <ProtectedLayout><SettingsPage /></ProtectedLayout> },
 
-  { path: "/admin", element: <RequireAdmin activeKey="dashboard"><AdminDashboardPage /></RequireAdmin> },
-  { path: "/admin/questions", element: <RequireAdmin activeKey="questions"><AdminQuestionsPage /></RequireAdmin> },
-  { path: "/admin/advertisement", element: <RequireAdmin activeKey="advertisement"><AdminAdvertisementPage /></RequireAdmin> },
-  { path: "/admin/revenue", element: <RequireAdmin activeKey="revenue"><AdminRevenuePage /></RequireAdmin> },
-  { path: "/admin/users", element: <RequireAdmin activeKey="users"><AdminUsersPage /></RequireAdmin> },
-  { path: "/admin/challenges", element: <RequireAdmin activeKey="challenges"><AdminChallengesPage /></RequireAdmin> },
-  { path: "/admin/settings", element: <RequireAdmin activeKey="settings"><AdminSettingsPage /></RequireAdmin> },
+      { path: "/admin", element: <RequireAdmin activeKey="dashboard"><AdminDashboardPage /></RequireAdmin> },
+      { path: "/admin/questions", element: <RequireAdmin activeKey="questions"><AdminQuestionsPage /></RequireAdmin> },
+      { path: "/admin/advertisement", element: <RequireAdmin activeKey="advertisement"><AdminAdvertisementPage /></RequireAdmin> },
+      { path: "/admin/revenue", element: <RequireAdmin activeKey="revenue"><AdminRevenuePage /></RequireAdmin> },
+      { path: "/admin/users", element: <RequireAdmin activeKey="users"><AdminUsersPage /></RequireAdmin> },
+      { path: "/admin/challenges", element: <RequireAdmin activeKey="challenges"><AdminChallengesPage /></RequireAdmin> },
+      { path: "/admin/settings", element: <RequireAdmin activeKey="settings"><AdminSettingsPage /></RequireAdmin> },
 
-  { path: "*", element: <ProtectedLayout><NotFound /></ProtectedLayout> },
+      { path: "*", element: <ProtectedLayout><NotFound /></ProtectedLayout> },
+    ],
+  },
 ]);
 
 function NotFound() {

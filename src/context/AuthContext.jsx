@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, useCallback, useMemo } from "react";
 import { authService } from "../services/authService";
 import { clearAuth, getToken } from "../services/api";
+import { startIdleSession, stopIdleSession, IDLE_MINUTES } from "../services/sessionTimer";
 
 const AuthContext = createContext(null);
 
@@ -43,6 +44,7 @@ export function AuthProvider({ children }) {
     const u = data?.user || data || null;
     setUser(u);
     setAuthError(null);
+    return u; // callers use it for role-based redirects
   }, []);
 
   // Global 401 signal from API layer
@@ -51,6 +53,22 @@ export function AuthProvider({ children }) {
     window.addEventListener("duelcode:unauthorized", onUnauthorized);
     return () => window.removeEventListener("duelcode:unauthorized", onUnauthorized);
   }, []);
+
+  // Sliding idle-session expiry: while signed in, 15 minutes without any
+  // user activity (clicks/keys/scrolls/movement) drops the session locally
+  // and forces a fresh login. Any activity restarts the countdown.
+  useEffect(() => {
+    if (!user) return undefined;
+    startIdleSession(() => {
+      // Best-effort server-side revocation while the token is still in
+      // storage; the local session is dropped regardless of its outcome.
+      authService.logout().catch(() => {});
+      clearAuth();
+      setUser(null);
+      setAuthError(`Session expired after ${IDLE_MINUTES} minutes of inactivity.`);
+    });
+    return () => stopIdleSession();
+  }, [user]);
 
   const logout = useCallback(async () => {
     await authService.logout();

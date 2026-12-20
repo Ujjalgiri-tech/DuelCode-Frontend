@@ -117,8 +117,20 @@ http.interceptors.response.use(
   (error) => {
     const status = error?.response?.status;
     const url = error?.config?.url || "";
-    const isLoginAttempt = url.includes("/api/auth/login") || url.includes("/api/auth/register");
-    if (status === 401 && !isLoginAttempt) {
+    // Auth-flow endpoints run before/without a session: a 401 there is a
+    // failed attempt (bad password, wrong OTP, forced rotation), never an
+    // expired session — so it must not wipe stored credentials.
+    const isAuthFlow = [
+      "/api/auth/login",
+      "/api/auth/register",
+      "/api/auth/verify-email",
+      "/api/auth/resend-otp",
+      "/api/auth/request-login-otp",
+      "/api/auth/verify-login-otp",
+      "/api/auth/change-password-on-first-login",
+      "/api/auth/refresh",
+    ].some((p) => url.includes(p));
+    if (status === 401 && !isAuthFlow) {
       // Session expired / revoked / invalid: drop stale credentials.
       clearAuth();
       if (typeof window !== "undefined") {

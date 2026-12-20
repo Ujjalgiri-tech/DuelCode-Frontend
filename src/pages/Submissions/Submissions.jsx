@@ -73,6 +73,20 @@ export default function SubmissionsPage() {
 
   const languages = useMemo(() => [...new Set(subs.map((s) => s.programmingLanguage).filter(Boolean))].sort(), [subs]);
 
+  // Attempt number per submission within the loaded page (chronological per problem).
+  const attemptBySubmission = useMemo(() => {
+    const counters = new Map();
+    const result = new Map();
+    [...subs]
+      .sort((a, b) => new Date(a.submittedAt) - new Date(b.submittedAt))
+      .forEach((s) => {
+        const n = (counters.get(s.problemId) || 0) + 1;
+        counters.set(s.problemId, n);
+        result.set(s.id, n);
+      });
+    return result;
+  }, [subs]);
+
   const filtered = useMemo(() => {
     let list = subs;
     if (verdict) list = list.filter((s) => s.verdict === verdict);
@@ -116,20 +130,20 @@ export default function SubmissionsPage() {
         <EmptyState
           title={subs.length === 0 ? "No submissions yet" : "No matching submissions"}
           description={subs.length === 0 ? "Submit a solution to see your history here." : "Try clearing filters or checking another page."}
-          action={subs.length === 0 ? <Link to="/questions" className="btn primary">Browse problems</Link> : <Button variant="outline" onClick={() => { setVerdict(""); setLanguage(""); setExecutionStatus(""); setSearch(""); }}>Clear filters</Button>}
+          action={subs.length === 0 ? <Link to="/learning" className="btn primary">Go to My Learning</Link> : <Button variant="outline" onClick={() => { setVerdict(""); setLanguage(""); setExecutionStatus(""); setSearch(""); }}>Clear filters</Button>}
         />
       ) : (
         <Card>
           <CardContent className="p-0">
             <div className="table" style={{ overflowX: "auto" }}>
-              <div className="row labels" style={{ minWidth: 860 }}>
-                <span>Problem</span><span>Language</span><span>Verdict</span><span>Time</span><span>Memory</span><span>Submitted</span>
+              <div className="row labels" style={{ minWidth: 960 }}>
+                <span>Problem</span><span>Language</span><span>Verdict</span><span>Attempt</span><span>Time</span><span>Memory</span><span>Submitted</span>
               </div>
               {filtered.map((s) => {
                 const problem = problemMap.get(s.problemId);
                 const isOpen = expanded === s.id;
                 return (
-                  <div key={s.id} style={{ minWidth: 860 }}>
+                  <div key={s.id} style={{ minWidth: 960 }}>
                     <button className="row" onClick={() => setExpanded(isOpen ? null : s.id)} aria-expanded={isOpen} style={{ width: "100%", cursor: "pointer", background: isOpen ? "var(--muted)" : undefined }}>
                       <span>
                         <strong>{problem?.title || `Problem #${s.problemId}`}</strong>
@@ -137,6 +151,7 @@ export default function SubmissionsPage() {
                       </span>
                       <span>{LANGUAGE_LABEL[s.programmingLanguage] || s.programmingLanguage || "-"}</span>
                       <span><span className={`difficulty ${VERDICT_TONE[s.verdict] === "accepted" ? "easy" : VERDICT_TONE[s.verdict] === "pending" ? "pending" : "hard"}`}>{VERDICT_LABEL[s.verdict] || s.verdict || "PENDING"}</span></span>
+                      <span>#{attemptBySubmission.get(s.id) || "-"}</span>
                       <span>{s.executionTime != null ? `${s.executionTime}s` : "-"}</span>
                       <span>{s.memoryUsed != null ? formatKb(s.memoryUsed) : "-"}</span>
                       <span>{formatDateTime(s.submittedAt)}</span>

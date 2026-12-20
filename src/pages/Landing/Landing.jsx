@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Icon } from "../../components/common/Icon";
 import { Logo } from "../../components/common/Logo";
+import { useAuthModal } from "../../context/useAuthModal";
 import { useTheme } from "../../context/ThemeContext";
 
 const FEATURES = [
@@ -82,6 +83,7 @@ function SectionTitle({ kicker, title, text }) {
 
 export default function LandingPage() {
   const navigate = useNavigate();
+  const { openLogin, openRegister } = useAuthModal();
   const [open, setOpen] = useState(false);
 
   return (
@@ -97,8 +99,8 @@ export default function LandingPage() {
           </nav>
           <div className="nav-actions">
             <ThemeToggle />
-            <button className="btn ghost" onClick={() => navigate("/login")}>Log in</button>
-            <button className="btn primary" onClick={() => navigate("/register")}>Get started</button>
+            <button className="btn ghost" onClick={openLogin}>Login</button>
+            <button className="btn primary" onClick={openRegister}>Register</button>
             <button className="menu" onClick={() => setOpen(!open)} aria-label="Open navigation" aria-expanded={open}>
               <Icon name={open ? "x" : "menu"} />
             </button>
@@ -117,7 +119,7 @@ export default function LandingPage() {
                 execution, honest verdicts, and contests against other developers.
               </p>
               <div className="hero-actions">
-                <button className="btn primary" onClick={() => navigate("/register")}>
+                <button className="btn primary" onClick={openRegister}>
                   Start practicing <Icon name="arrow" size={16} />
                 </button>
                 <button className="btn secondary" onClick={() => navigate("/questions")}>
@@ -163,7 +165,7 @@ export default function LandingPage() {
               <div className="eyebrow">How DuelCode works</div>
               <h2>From first problem to proven progress.</h2>
               <p>Clear workflow, honest results, and a recommendation for what to tackle next.</p>
-              <button className="btn primary" onClick={() => navigate("/register")}>Create your account <Icon name="arrow" size={16} /></button>
+              <button className="btn primary" onClick={openRegister}>Create your account <Icon name="arrow" size={16} /></button>
             </div>
             <div className="steps">
               {STEPS.map((x, i) => (
@@ -233,7 +235,7 @@ export default function LandingPage() {
               <span>Your next level starts here</span>
               <h2>Write better code. Build real confidence.</h2>
             </div>
-            <button className="btn secondary" onClick={() => navigate("/register")}>Start practicing <Icon name="arrow" size={16} /></button>
+            <button className="btn secondary" onClick={openRegister}>Start practicing <Icon name="arrow" size={16} /></button>
           </div>
         </section>
       </main>
@@ -258,8 +260,8 @@ export default function LandingPage() {
           </div>
           <div>
             <strong>Account</strong>
-            <Link to="/login">Log in</Link>
-            <Link to="/register">Register</Link>
+            <button type="button" onClick={openLogin}>Login</button>
+            <button type="button" onClick={openRegister}>Register</button>
             <Link to="/settings">Settings</Link>
           </div>
         </div>

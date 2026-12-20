@@ -15,16 +15,74 @@ function persistAuth(data) {
 }
 
 export const authService = {
-  /** POST /api/auth/register {fullName,username,email,password,experienceLevel?,preferredLanguage?} */
+  /** POST /api/auth/register {fullName,email,password,confirmPassword} → sends OTP, no JWT yet */
   async register(payload) {
     const res = await api.post("/api/auth/register", payload);
-    return persistAuth(unwrap(res));
+    return unwrap(res);
   },
 
-  /** POST /api/auth/login {identifier,password} */
+  /** POST /api/auth/login {identifier,password} → requires email-verified, active account */
   async login(payload) {
     const res = await api.post("/api/auth/login", payload);
     return persistAuth(unwrap(res));
+  },
+
+  /** POST /api/auth/verify-email {email,otp} → completes registration, returns JWT */
+  async verifyEmail(payload) {
+    const res = await api.post("/api/auth/verify-email", payload);
+    return persistAuth(unwrap(res));
+  },
+
+  /** POST /api/auth/resend-otp {email,purpose} → resends OTP */
+  async resendOtp(payload) {
+    const res = await api.post("/api/auth/resend-otp", payload);
+    return unwrap(res);
+  },
+
+  /** POST /api/auth/request-login-otp {email} → sends login OTP */
+  async requestLoginOtp(payload) {
+    const res = await api.post("/api/auth/request-login-otp", payload);
+    return unwrap(res);
+  },
+
+  /** POST /api/auth/verify-login-otp {email,otp} → verifies login OTP, returns JWT */
+  async verifyLoginOtp(payload) {
+    const res = await api.post("/api/auth/verify-login-otp", payload);
+    return persistAuth(unwrap(res));
+  },
+
+  /** POST /api/auth/refresh {refreshToken} → refreshes access token */
+  async refresh(payload) {
+    const res = await api.post("/api/auth/refresh", payload);
+    return persistAuth(unwrap(res));
+  },
+
+  /** POST /api/auth/change-password {currentPassword,newPassword,confirmNewPassword} */
+  async changePassword(payload) {
+    const res = await api.post("/api/auth/change-password", payload);
+    return persistAuth(unwrap(res));
+  },
+
+  /**
+   * POST /api/auth/change-password-on-first-login
+   * {identifier,currentPassword,newPassword,confirmNewPassword} — forced
+   * rotation for mustChangePassword accounts (e.g. dev admin bootstrap)
+   * before their first login. Public endpoint; current password required.
+   */
+  async changePasswordOnFirstLogin(payload) {
+    const res = await api.post("/api/auth/change-password-on-first-login", payload);
+    return persistAuth(unwrap(res));
+  },
+
+  /**
+   * True when the backend rejected authentication because the account must
+   * rotate its password first (401 + must-change message).
+   */
+  isPasswordChangeRequired(err) {
+    return (
+      err?.status === 401 &&
+      /must change your password/i.test(err?.message || "")
+    );
   },
 
   /** POST /api/auth/logout - revokes JWT server-side; always clears local. */

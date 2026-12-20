@@ -5,12 +5,10 @@ import { Logo } from "../common/Logo";
 
 const NAV_ITEMS = [
   { key: "dashboard", label: "Dashboard", href: "/dashboard", icon: "dashboard" },
-  { key: "questions", label: "Problems", href: "/questions", icon: "book" },
-  { key: "solved", label: "Solved", href: "/solved", icon: "check" },
-  { key: "submissions", label: "Submissions", href: "/submissions", icon: "terminal" },
+  { key: "levels", label: "Levels", href: "/levels", icon: "science" },
+  { key: "progress", label: "My Progress", href: "/progress", icon: "trend" },
   { key: "challenges", label: "Challenges", href: "/challenges", icon: "swords" },
-  { key: "leaderboard", label: "Leaderboard", href: "/leaderboard", icon: "chart" },
-  { key: "profile", label: "Profile", href: "/profile", icon: "users" },
+  { key: "submissions", label: "Submissions", href: "/submissions", icon: "terminal" },
   { key: "settings", label: "Settings", href: "/settings", icon: "gear" },
 ];
 
@@ -57,7 +55,7 @@ export function Sidebar({ mobile, onClose }) {
           </div>
         </div>
         <button className="logout" onClick={logout}>
-          <Icon name="logout" /> Log out
+          <Icon name="logout" /> Logout
         </button>
       </div>
     </aside>
