@@ -1,12 +1,14 @@
 import { useState, useEffect, useCallback } from "react";
-import { ArrowRight, RotateCcw } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { authService } from "../../services/authService";
-import { API_BASE } from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
 import { useAuthModal } from "../../context/useAuthModal";
+import { useNavigate } from "react-router-dom";
+import { useSuccessModal } from "./SuccessModal";
 import { Spinner } from "../common/Spinner";
 import { Field } from "./Field";
 import { Button } from "../common/Button";
+import { Alert } from "../../components/common/EmptyState";
 
 /**
  * Six-digit OTP verification form.
@@ -18,6 +20,9 @@ import { Button } from "../common/Button";
  *   onSwitchToLogin - called when user wants to switch to password login
  *
  * The component manages its own countdown and resend state.
+ * Renders 6 focused input boxes for the OTP code, a submit button,
+ * and a resend link. The email is not displayed (it's provided via props
+ * and comes from the register flow).
  */
 export function OtpVerificationForm({
   mode = "registration",
@@ -26,7 +31,10 @@ export function OtpVerificationForm({
   onSwitchToLogin,
 }) {
   const { login } = useAuth();
-  const { closeAuthModal, openLogin, openForcePasswordChange } = useAuthModal();
+  const { closeAuthModal } = useAuthModal();
+  const navigate = useNavigate();
+  const [isSuccessOpen, setSuccessOpen] = useState(false);
+  const [, openSuccess] = useSuccessModal();
 
   const [email, setEmail] = useState(initialEmail);
   const [otp, setOtp] = useState("");
@@ -35,7 +43,7 @@ export function OtpVerificationForm({
   const [errors, setErrors] = useState({});
   const [serverError, setServerError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [countdown, setCountdown] = useState(0);
+  const [countdown, setCountdown] = useState(120); // 2 minutes = 120 seconds
   const [timerId, setTimerId] = useState(null);
 
   const isLoginMode = mode === "login";
@@ -50,7 +58,7 @@ export function OtpVerificationForm({
 
   // Start countdown on mount
   useEffect(() => {
-    setCountdown(60);
+    setCountdown(120);
     const id = setInterval(() => {
       setCountdown((c) => (c > 0 ? c - 1 : 0));
     }, 1000);
@@ -106,7 +114,7 @@ export function OtpVerificationForm({
     setServerError("");
     try {
       await requestEndpoint();
-      setCountdown(60);
+      setCountdown(120);
       const id = setInterval(() => {
         setCountdown((c) => (c > 0 ? c - 1 : 0));
       }, 1000);
@@ -130,8 +138,11 @@ export function OtpVerificationForm({
     try {
       const data = await endpoint();
       login(data); // persist token + user
-      closeAuthModal();
       if (onSuccess) onSuccess(data);
+      openSuccess(
+        "Verified Successfully",
+        "Your account is now activated. Welcome to DuelCode!"
+      );
     } catch (err) {
       // mustChangePassword accounts must rotate the password before any JWT
       // is issued — even OTP login. Open the forced-change view instead.
@@ -152,106 +163,89 @@ export function OtpVerificationForm({
     }
   };
 
+  // When success modal is closed, navigate to dashboard
   useEffect(() => {
-    return () => {
-      if (timerId) clearInterval(timerId);
-    };
-  }, [timerId]);
+    if (!isSuccessOpen) {
+      navigate("/dashboard", { replace: true });
+    }
+  }, [isSuccessOpen]);
 
   return (
-    <form className="auth-modal__form" onSubmit={handleVerify} noValidate>
+    <form className="otp-verification-form" onSubmit={handleVerify} noValidate>
       {serverError && (
-        <div className="auth-modal__error" role="alert">{serverError}</div>
+        <div className="otp-verification-error" role="alert">{serverError}</div>
       )}
 
-      {!isLoginMode && (
-        <Field
-          id="auth-otp-email"
-          name="email"
-          label="Email address"
-          type="email"
-          autoComplete="email"
-          placeholder="you@example.com"
-          value={email}
-          onChange={(e) => setEmail(e.target.value.trim().toLowerCase())}
-          error={errors.email}
-          required
-          autoFocus
-        />
-      )}
+      <div className="otp-verification-container">
+        {/* Countdown resend link */}
+        {isLoginMode ? null : (
+          <div className="otp-verification-resend">
+            <button
+              type="button"
+              className="otp-verification-resend-btn"
+              disabled={loading || !canResend}
+              onClick={handleResend}
+            >
+              {loading ? (
+                <Spinner size="sm" />
+              ) : canResend ? (
+                "Resend code"
+              ) : (
+                <span>Resend in {countdown}s</span>
+              )}
+            </button>
+          </div>
+        )}
 
-      <div className="auth-modal__otp">
-        <label className="auth-modal__label">Verification code</label>
-        <p className="auth-modal__otp-hint">
-          A 6-digit code was sent to <strong>{email || initialEmail}</strong>.
-        </p>
-        <div className="auth-modal__otp-inputs">
-          {digits.map((digit, i) => (
-            <input
-              key={i}
-              type="text"
-              maxlength={1}
-              value={digit}
-              onChange={(e) => handleDigitChange(i, e.target.value)}
-              onKeyDown={(e) => handleKeyDown(e, i)}
-              onPaste={handlePaste}
-              autoFocus={i === focusIndex}
-              autoComplete="one-time-code"
-              inputMode="numeric"
-              pattern="[0-9]*"
-              className={`auth-modal__otp-input${i === focusIndex ? " auth-modal__otp-input--focus" : ""}${
-                errors.otp ? " auth-modal__otp-input--error" : ""
-              }`}
-              aria-label={`Digit ${i + 1}`}
-            />
-          ))}
+        {/* Six OTP digit boxes - no email displayed */}
+        <div className="otp-verification-boxes">
+          <label className="otp-verification-label">Verification code</label>
+          <p className="otp-verification-hint">
+            A 6-digit code was sent to your email.
+          </p>
+          <div className="otp-verification-inputs">
+            {digits.map((digit, i) => (
+              <input
+                key={i}
+                type="text"
+                maxlength={1}
+                value={digit}
+                onChange={(e) => handleDigitChange(i, e.target.value)}
+                onKeyDown={(e) => handleKeyDown(e, i)}
+                onPaste={handlePaste}
+                autoFocus={i === focusIndex}
+                autoComplete="one-time-code"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                className={`otp-verification-input${
+                  i === focusIndex ? " otp-verification-input--focus" : ""
+                }${
+                  errors.otp ? " otp-verification-input--error" : ""
+                }`}
+                aria-label={`Digit ${i + 1}`}
+              />
+            ))}
+          </div>
         </div>
+
         {errors.otp && (
-          <p className="auth-modal__field-error" id="auth-otp-error">{errors.otp}</p>
+          <p className="otp-verification-field-error" id="auth-otp-error">
+            {errors.otp}
+          </p>
         )}
       </div>
 
-      <div className="auth-modal__otp-actions">
+      <div className="otp-verification-actions">
         <button
-          type="button"
-          className="auth-modal__link auth-modal__resend"
-          disabled={loading || !canResend}
-          onClick={handleResend}
+          type="submit"
+          className="otp-verification-submit"
+          disabled={loading || otp.length !== 6}
+          aria-busy={loading}
         >
-          {loading ? (
-            <Spinner size="sm" />
-          ) : canResend ? (
-            <>
-              <RotateCcw size={14} /> Resend code
-            </>
-          ) : (
-            <>
-              Resend in {countdown}s
-            </>
-          )}
+          {loading ? <Spinner size="sm" /> : <ArrowRight size={17} aria-hidden="true" />}
+          {isLoginMode ? "Log In" : "Verify & Create Account"}
         </button>
       </div>
-
-      <button
-        type="submit"
-        className="auth-modal__submit"
-        disabled={loading || otp.length !== 6}
-        aria-busy={loading}
-      >
-        {loading ? <Spinner size="sm" /> : <ArrowRight size={17} aria-hidden="true" />}
-        {isLoginMode ? "Log In" : "Verify & Create Account"}
-      </button>
-
-      {!isLoginMode && onSwitchToLogin && (
-        <p className="auth-modal__footer">
-          Rather sign in with password?{" "}
-          <button type="button" className="auth-modal__link auth-modal__switch" onClick={onSwitchToLogin}>
-            Sign in
-          </button>
-        </p>
-      )}
     </form>
   );
 }
-
-export default OtpVerificationForm;
