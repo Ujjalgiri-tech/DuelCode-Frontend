@@ -1,10 +1,13 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { ArrowRight } from "lucide-react";
 import { useAuthModal } from "../../context/useAuthModal";
 import { authService } from "../../services/authService";
+import { API_BASE } from "../../services/api";
 import { Spinner } from "../../components/common/Spinner";
 import { Field } from "../../components/auth/Field";
-import { Button } from "../../components/common/Button";
+import { GoogleIcon } from "../../components/auth/GoogleIcon";
+import { Logo } from "../../components/common/Logo";
 import { Alert } from "../../components/common/EmptyState";
 
 /**
@@ -12,7 +15,7 @@ import { Alert } from "../../components/common/EmptyState";
  * After submitting, navigates to /auth/otp-verify?mode=login&email=...
  */
 export default function EmailOtpLogin() {
-  const { openLogin } = useAuthModal();
+  const { openLogin, closeAuthModal } = useAuthModal();
   const navigate = useNavigate();
 
   const [email, setEmail] = useState("");
@@ -52,19 +55,23 @@ export default function EmailOtpLogin() {
     }
   };
 
+  const googleHref = `${API_BASE}/oauth2/authorization/google`;
+
   return (
-    <div className="min-h-screen bg-bg flex items-center justify-center px-4">
-      <div className="w-full max-w-md space-y-6">
-        <div className="text-center">
-          <h1 className="text-2xl font-bold text-text-h">Sign in with OTP</h1>
-          <p className="text-sub">
-            Enter your email address and we’ll send a 6-digit code to sign in.
-          </p>
+    <div className="auth-page">
+      <div className="auth-page__card">
+        <div className="auth-page__brand">
+          <Logo />
         </div>
+        <span className="auth-modal__eyebrow">Passwordless sign in</span>
+        <h1 className="auth-page__title">Sign in with OTP</h1>
+        <p className="auth-page__subtitle">
+          Enter your email address and we&apos;ll send a 6-digit code to sign in.
+        </p>
 
         {serverError && <Alert type="error">{serverError}</Alert>}
 
-        <form className="space-y-4" onSubmit={handleSubmit} noValidate>
+        <form className="auth-modal__form" onSubmit={handleSubmit} noValidate>
           <Field
             id="auth-otp-login-email"
             name="email"
@@ -81,20 +88,27 @@ export default function EmailOtpLogin() {
 
           <button
             type="submit"
-            className="auth-modal__submit w-full"
+            className="auth-modal__submit"
             disabled={loading}
             aria-busy={loading}
           >
-            {loading ? <Spinner size="sm" /> : "Send Code"}
+            {loading ? <Spinner size="sm" /> : <ArrowRight size={17} aria-hidden="true" />}
+            Send Code
           </button>
         </form>
 
-        <p className="text-center text-sm text-sub">
+        <div className="auth-modal__divider" aria-hidden="true"><span>or continue with</span></div>
+
+        <button type="button" className="auth-modal__oauth" onClick={() => { window.location.href = googleHref; }}>
+          <GoogleIcon /> Continue with Google
+        </button>
+
+        <p className="auth-page__footer">
           Prefer password login?{" "}
           <button
             type="button"
-            className="auth-modal__link auth-modal__switch"
-            onClick={() => { openLogin(); }}
+            className="auth-modal__link"
+            onClick={() => { closeAuthModal(); navigate("/", { replace: true }); openLogin(); }}
           >
             Sign in
           </button>

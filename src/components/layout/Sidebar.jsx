@@ -7,6 +7,7 @@ const NAV_ITEMS = [
   { key: "dashboard", label: "Dashboard", href: "/dashboard", icon: "dashboard" },
   { key: "levels", label: "Levels", href: "/levels", icon: "science" },
   { key: "progress", label: "My Progress", href: "/progress", icon: "trend" },
+  { key: "analytics", label: "Skill Analytics", href: "/analytics", icon: "chart" },
   { key: "challenges", label: "Challenges", href: "/challenges", icon: "swords" },
   { key: "submissions", label: "Submissions", href: "/submissions", icon: "terminal" },
   { key: "settings", label: "Settings", href: "/settings", icon: "gear" },

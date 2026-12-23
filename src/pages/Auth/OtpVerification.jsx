@@ -1,78 +1,73 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { useAuthModal } from "../../context/useAuthModal";
 import { OtpVerificationForm } from "../../components/auth/OtpVerificationForm";
-import { Loading } from "../../components/common/Spinner";
-import { Alert } from "../../components/common/EmptyState";
-import { Button } from "../../components/common/Button";
+import { Logo } from "../../components/common/Logo";
+import { Icon } from "../../components/common/Icon";
 
 /**
- * Standalone OTP verification page.
- *
+ * Standalone OTP verification page for registration and OTP login.
  * Receives ?mode=registration|login and ?email= via query params.
- * On successful verification, redirects to /dashboard and closes the auth modal.
  */
 export default function OtpVerificationPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const { isAuthenticated } = useAuth();
-  const { closeAuthModal } = useAuthModal();
+  const { isAuthenticated, user } = useAuth();
+  const { closeAuthModal, openLogin } = useAuthModal();
 
   const mode = params.get("mode") || "registration";
   const email = params.get("email") || "";
-  const [error, setError] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const isLoginMode = mode === "login";
 
   useEffect(() => {
-    setLoading(false);
-  }, []);
-
-  if (loading) return <Loading message="Loading..." className="min-h-screen" />;
-  if (isAuthenticated) {
+    if (!isAuthenticated) return;
     closeAuthModal();
-    navigate("/dashboard", { replace: true });
-  }
+    const roles = Array.isArray(user?.roles) ? user.roles : [];
+    navigate(roles.includes("ROLE_ADMIN") ? "/admin" : "/dashboard", { replace: true });
+  }, [isAuthenticated, user, closeAuthModal, navigate]);
 
-  const isLogin = mode === "login";
+  const onSuccess = (data) => {
+    closeAuthModal();
+    const roles = Array.isArray(data?.user?.roles) ? data.user.roles : [];
+    navigate(roles.includes("ROLE_ADMIN") ? "/admin" : "/dashboard", { replace: true });
+  };
 
   return (
-    <div className="min-h-screen bg-bg flex items-center justify-center px-4">
-      <div className="w-full max-w-md space-y-6">
-        <div className="text-center">
-          <h1 className="text-2xl font-bold text-text-h">{isLogin ? "Verify your identity" : "Verify your email"}</h1>
-          <p className="text-sub">
-            {isLogin
-              ? "Enter the 6-digit code sent to your email to sign in."
-              : "Enter the 6-digit code sent to your email to complete registration."}
-          </p>
+    <div className="auth-page">
+      <div className="auth-page__card">
+        <div className="auth-page__brand">
+          <Logo />
         </div>
-
-        {error && (
-          <Alert type="error">{error}</Alert>
-        )}
-
-        <OtpVerificationForm
-          mode={mode}
-          email={email}
-          onSuccess={(data) => {
-            closeAuthModal();
-            navigate("/dashboard", { replace: true });
-          }}
-          onSwitchToLogin={() => {
-            navigate("/", { replace: true });
-          }}
-        />
-
-        <p className="text-center text-sm text-sub">
-          {isLogin
-            ? "Prefer password login?"
-            : "Already have an account?"}
-          {" "}
-          <Button variant="outline" className="w-full" onClick={() => navigate("/", { replace: true })}>
-            Sign in
-          </Button>
+        <span className="auth-modal__eyebrow">{isLoginMode ? "Passwordless sign in" : "Account activation"}</span>
+        <h1 className="auth-page__title">
+          {isLoginMode ? "Verify your identity" : "Verify your email"}
+        </h1>
+        <p className="auth-page__subtitle">
+          {isLoginMode
+            ? "Enter the 6-digit code sent to your email to sign in."
+            : "Enter the 6-digit code sent to your email to complete registration."}
         </p>
+
+        <OtpVerificationForm mode={mode} email={email} onSuccess={onSuccess} />
+
+        <p className="auth-page__footer">
+          {isLoginMode ? "Prefer password login?" : "Already have an account?"}{" "}
+          <button
+            type="button"
+            className="auth-modal__link"
+            onClick={() => { closeAuthModal(); navigate("/", { replace: true }); openLogin(); }}
+          >
+            Sign in
+          </button>
+        </p>
+        <button
+          type="button"
+          className="auth-page__back"
+          onClick={() => navigate("/", { replace: true })}
+        >
+          <Icon name="arrow" size={14} /> Back to home
+        </button>
       </div>
     </div>
   );

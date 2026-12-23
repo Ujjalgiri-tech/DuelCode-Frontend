@@ -51,6 +51,28 @@ export const authService = {
     return persistAuth(unwrap(res));
   },
 
+  /** POST /api/auth/forgot-password {email} → sends reset OTP if account exists */
+  async forgotPassword(payload) {
+    const res = await api.post("/api/auth/forgot-password", payload);
+    return unwrap(res);
+  },
+
+  /** POST /api/auth/reset-password {email,otp,newPassword,confirmNewPassword} */
+  async resetPassword(payload) {
+    const res = await api.post("/api/auth/reset-password", payload);
+    return unwrap(res);
+  },
+
+  /**
+   * POST /api/auth/oauth2/exchange {code} → exchanges the single-use OAuth2
+   * handoff code for the DuelCode JWT + user profile. The JWT never appears
+   * in a URL.
+   */
+  async exchangeOAuth2Code(code) {
+    const res = await api.post("/api/auth/oauth2/exchange", { code });
+    return persistAuth(unwrap(res));
+  },
+
   /** POST /api/auth/refresh {refreshToken} → refreshes access token */
   async refresh(payload) {
     const res = await api.post("/api/auth/refresh", payload);

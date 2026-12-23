@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { setToken, clearAuth } from "../../services/api";
+import { clearAuth } from "../../services/api";
 import { authService } from "../../services/authService";
 import { useAuth } from "../../context/AuthContext";
 import { useAuthModal } from "../../context/useAuthModal";
@@ -10,17 +10,19 @@ import { Button } from "../../components/common/Button";
 
 const ERROR_MESSAGES = {
   oauth2_authentication_failed: "Google sign-in failed. Please try again.",
+  oauth2_auth_failed: "Google sign-in failed. Please try again.",
+  oauth2_user_null: "Google sign-in failed. Please try again.",
   account_disabled: "This account is disabled. Contact an administrator.",
+  email_not_verified: "Your Google email is not verified. Verify it with Google and try again.",
   unexpected_authentication_type: "Unexpected authentication response. Please try again.",
   access_denied: "Access was denied. Please try again.",
 };
 
 /**
- * OAuth2 (Google) callback. Backend redirects here with ?token=<app JWT>
- * or ?error=<reason>. Stores only the app JWT; no OAuth2 secrets or Google
- * tokens ever touch the frontend.
- *
- * After successful login, admins are redirected to /admin, regular users to /dashboard.
+ * OAuth2 (Google) callback. The backend now redirects here with a short-lived,
+ * single-use ?code=... handoff code (never the long-lived JWT). This page
+ * exchanges the code once via POST /api/auth/oauth2/exchange, stores the
+ * returned DuelCode JWT, loads the user and redirects by role.
  */
 export default function OAuthCallbackPage() {
   const [params] = useSearchParams();
@@ -28,45 +30,63 @@ export default function OAuthCallbackPage() {
   const { login } = useAuth();
   const { closeAuthModal, openLogin } = useAuthModal();
   const [asyncError, setAsyncError] = useState(null);
+  const [exchanging, setExchanging] = useState(false);
   const started = useRef(false);
 
   const errParam = params.get("error");
-  const token = params.get("token");
+  const code = params.get("code");
+  const legacyToken = params.get("token");
 
   useEffect(() => {
     if (started.current) return;
     started.current = true;
 
-    if (errParam || !token) return; // error shown below; nothing to exchange
+    if (errParam) return; // error shown below; nothing to exchange
+    if (!code) return; // missing code shown below
 
-    setToken(token);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setExchanging(true);
     authService
-      .me()
-      .then((u) => {
-        login(u);
+      .exchangeOAuth2Code(code)
+      .then((data) => {
+        const u = data?.user || null;
+        login(data);
         closeAuthModal();
-        // Role-based redirect: admin → admin dashboard, user → user dashboard
         const isAdmin = u && Array.isArray(u.roles) && u.roles.includes("ROLE_ADMIN");
         navigate(isAdmin ? "/admin" : "/dashboard", { replace: true });
       })
-      .catch(() => { clearAuth(); setAsyncError("Failed to load your account. Please try again."); });
-  }, [params, navigate, login, errParam, token, closeAuthModal]);
+      .catch((err) => {
+        clearAuth();
+        setAsyncError(err?.message || "Failed to complete Google sign-in. Please try again.");
+      })
+      .finally(() => setExchanging(false));
+  }, [code, errParam, navigate, login, closeAuthModal]);
 
   const error = errParam
     ? (ERROR_MESSAGES[errParam] || `OAuth login failed: ${errParam}`)
-    : !token
-      ? "Missing token in callback. Please try signing in again."
-      : asyncError;
+    : legacyToken
+      ? "This sign-in link is no longer supported. Please sign in with Google again."
+      : !code
+        ? "Missing sign-in code in callback. Please try signing in again."
+        : asyncError;
 
   if (error) {
     return (
-      <div className="min-h-screen bg-bg flex items-center justify-center px-4">
-        <div className="w-full max-w-md space-y-4">
+      <div className="auth-page">
+        <div className="auth-page__card auth-page__card--narrow">
+          <h1 className="auth-page__title">Google sign-in</h1>
+          <p className="auth-page__subtitle">We could not complete the Google sign-in.</p>
           <Alert type="error">{error}</Alert>
-          <Button variant="outline" className="w-full" onClick={() => { navigate("/", { replace: true }); openLogin(); }}>Back to sign in</Button>
+          <Button
+            variant="primary"
+            className="w-full"
+            onClick={() => { navigate("/", { replace: true }); openLogin(); }}
+          >
+            Back to sign in
+          </Button>
         </div>
       </div>
     );
   }
-  return <Loading message="Signing you in..." />;
+  return <Loading message={exchanging ? "Completing Google sign-in..." : "Signing you in..."} className="min-h-screen" />;
 }

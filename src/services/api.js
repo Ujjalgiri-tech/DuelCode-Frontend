@@ -13,6 +13,7 @@ export const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:8080";
 
 export const TOKEN_KEY = "duelcode_token";
 export const USER_KEY = "duelcode_user";
+export const REMEMBER_KEY = "duelcode_remember";
 
 const http = axios.create({
   baseURL: API_BASE,
@@ -22,15 +23,39 @@ const http = axios.create({
 
 // ---------- session persistence ----------
 
+export function getRemember() {
+  if (typeof localStorage === "undefined") return true;
+  return localStorage.getItem(REMEMBER_KEY) !== "false";
+}
+
+/** Remember-me preference: true keeps the session in localStorage, false in sessionStorage. */
+export function setRemember(remember) {
+  if (typeof localStorage === "undefined") return;
+  localStorage.setItem(REMEMBER_KEY, remember ? "true" : "false");
+}
+
 export function getToken() {
+  if (typeof sessionStorage !== "undefined") {
+    const sessionToken = sessionStorage.getItem(TOKEN_KEY);
+    if (sessionToken) return sessionToken;
+  }
   if (typeof localStorage === "undefined") return null;
   return localStorage.getItem(TOKEN_KEY);
 }
 
 export function setToken(token) {
   if (typeof localStorage === "undefined") return;
-  if (token) localStorage.setItem(TOKEN_KEY, token);
-  else localStorage.removeItem(TOKEN_KEY);
+  if (typeof sessionStorage !== "undefined") sessionStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(TOKEN_KEY);
+  if (!token) return;
+  const remember = getRemember();
+  if (remember && typeof localStorage !== "undefined") {
+    localStorage.setItem(TOKEN_KEY, token);
+  } else if (typeof sessionStorage !== "undefined") {
+    sessionStorage.setItem(TOKEN_KEY, token);
+  } else {
+    localStorage.setItem(TOKEN_KEY, token);
+  }
 }
 
 export function getUser() {
@@ -52,6 +77,7 @@ export function setUser(user) {
 export function clearAuth() {
   setToken(null);
   setUser(null);
+  if (typeof sessionStorage !== "undefined") sessionStorage.removeItem(USER_KEY);
 }
 
 export function authHeaders() {
@@ -129,6 +155,9 @@ http.interceptors.response.use(
       "/api/auth/verify-login-otp",
       "/api/auth/change-password-on-first-login",
       "/api/auth/refresh",
+      "/api/auth/forgot-password",
+      "/api/auth/reset-password",
+      "/api/auth/oauth2/exchange",
     ].some((p) => url.includes(p));
     if (status === 401 && !isAuthFlow) {
       // Session expired / revoked / invalid: drop stale credentials.

@@ -22,6 +22,8 @@ export function CodeEditor({
   height = "520px",
   fontSize = 14,
   editorTheme,
+  wordWrap = "on",
+  ariaLabel = "Code editor",
 }) {
   const { theme } = useTheme();
   const editorRef = useRef(null);
@@ -31,7 +33,6 @@ export function CodeEditor({
   const onMount = useCallback((editor, monaco) => {
     editorRef.current = editor;
     monacoRef.current = monaco;
-    // Reasonable defaults
     editor.updateOptions({
       fontFamily: FONT_FAMILY,
       fontSize,
@@ -44,10 +45,16 @@ export function CodeEditor({
     });
   }, [fontSize]);
 
-  useEffect(() => { editorRef.current?.updateOptions({ fontSize, readOnly }); }, [fontSize, readOnly]);
+  useEffect(() => {
+    editorRef.current?.updateOptions({ fontSize, readOnly, wordWrap });
+  }, [fontSize, readOnly, wordWrap]);
 
   const formatCode = useCallback(() => {
-    editorRef.current?.getAction("editor.action.formatDocument")?.run();
+    try {
+      editorRef.current?.getAction("editor.action.formatDocument")?.run();
+    } catch {
+      /* formatter not available for this language */
+    }
   }, []);
 
   const copyCode = useCallback(async () => {
@@ -66,8 +73,8 @@ export function CodeEditor({
 
   return (
     <div className="flex flex-col h-full border border-border rounded-xl bg-code-bg shadow-sm overflow-hidden">
-      <div className="flex items-center justify-between border-b border-border px-3 py-2 bg-raised">
-        <span className="text-xs font-medium text-sub uppercase tracking-wider">{(language || "").toUpperCase()}</span>
+      <div className="flex items-center justify-between border-b border-border px-3 py-1.5 bg-raised">
+        <span className="text-[11px] font-medium text-sub uppercase tracking-wider">{(language || "").toUpperCase()}</span>
         <div className="flex gap-1">
           <button
             type="button"
@@ -104,17 +111,25 @@ export function CodeEditor({
             minimap: { enabled: false },
             fontSize,
             fontFamily: FONT_FAMILY,
-            wordWrap: "on",
+            wordWrap,
+            wrappingIndent: "indent",
             automaticLayout: true,
             readOnly,
             scrollBeyondLastLine: false,
             tabSize: 4,
             insertSpaces: true,
-            renderWhitespace: "selection",
+            autoIndent: "full",
+            formatOnPaste: true,
             bracketPairColorization: { enabled: true },
+            matchBrackets: "always",
             suggestOnTriggerCharacters: true,
             quickSuggestions: !readOnly,
-            ariaLabel: "Code editor",
+            folding: true,
+            renderWhitespace: "selection",
+            smoothScrolling: true,
+            cursorBlinking: "smooth",
+            padding: { top: 12, bottom: 12 },
+            ariaLabel,
           }}
         />
       </div>

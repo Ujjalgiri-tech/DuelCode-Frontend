@@ -158,12 +158,18 @@ export function AuthModal() {
           <div className="auth-modal__logo">
             <Logo />
           </div>
+          <span className="auth-modal__eyebrow">DuelCode Arena</span>
           <h2 className="auth-modal__title" id={titleId}>
             {copy.title}
           </h2>
           <p className="auth-modal__subtitle" id={subtitleId}>
             {copy.subtitle}
           </p>
+          <div className="auth-modal__chips" aria-hidden="true">
+            <span>Practice</span>
+            <span>Compete</span>
+            <span>Track progress</span>
+          </div>
         </header>
 
         <div className="auth-modal__body">

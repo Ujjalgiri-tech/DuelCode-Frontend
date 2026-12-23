@@ -12,6 +12,7 @@ import OtpVerificationPage from "../pages/Auth/OtpVerification";
 import DashboardPage from "../pages/Dashboard/Dashboard";
 import MyLearningPage from "../pages/Learning/MyLearning";
 import MyProgressPage from "../pages/Progress/MyProgress";
+import SkillAnalyticsPage from "../pages/Analytics/SkillAnalytics";
 import QuestionsPage from "../pages/Questions/QuestionList";
 import QuestionDetailPage from "../pages/Questions/QuestionDetail";
 import SolvedPage from "../pages/Solved/Solved";
@@ -104,6 +105,7 @@ const router = createBrowserRouter([
       { path: "/dashboard", element: <ProtectedLayout><DashboardPage /></ProtectedLayout> },
       { path: "/learning", element: <ProtectedLayout><MyLearningPage /></ProtectedLayout> },
       { path: "/progress", element: <ProtectedLayout><MyProgressPage /></ProtectedLayout> },
+      { path: "/analytics", element: <ProtectedLayout><SkillAnalyticsPage /></ProtectedLayout> },
       { path: "/questions", element: <ProtectedLayout><QuestionsPage /></ProtectedLayout> },
       { path: "/questions/:id", element: <ProtectedLayout><QuestionDetailPage /></ProtectedLayout> },
       { path: "/solved", element: <ProtectedLayout><SolvedPage /></ProtectedLayout> },

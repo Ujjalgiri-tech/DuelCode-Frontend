@@ -1,531 +1,311 @@
-import { useState, useEffect, useCallback } from "react";
-import { useAuth } from "../../context/AuthContext";
+import { useCallback, useEffect, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { learningService } from "../../services/learningService";
-import { submissionService } from "../../services/submissionService";
 import { unwrap } from "../../services/api";
-import { Card, CardHeader, CardTitle, CardContent } from "../../components/common/Card";
 import { Icon } from "../../components/common/Icon";
 import { Loading } from "../../components/common/Spinner";
-import { EmptyState, Alert } from "../../components/common/EmptyState";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Alert } from "../../components/common/EmptyState";
 
-const SUPPORTED_LANGUAGES = ["C", "C++", "Java", "Python 3", "JavaScript"];
-
-const getStatusClasses = (status) => {
-  switch (status) {
-    case "COMPLETED":
-      return "bg-green-100 text-green-800";
-    case "MASTERED":
-      return "bg-gold-100 text-gold-800";
-    case "AVAILABLE":
-      return "bg-blue-100 text-blue-800";
-    case "IN_PROGRESS":
-      return "bg-purple-100 text-purple-800";
-    default:
-      return "bg-gray-100 text-gray-800";
-  }
+const STATUS_LABEL = {
+  LOCKED: "Locked",
+  AVAILABLE: "Available",
+  IN_PROGRESS: "In Progress",
+  COMPLETED: "Completed",
+  MASTERED: "Mastered",
 };
 
-const getStatusText = (status) => {
-  const texts = {
-    LOCKED: "Locked",
-    AVAILABLE: "Available",
-    IN_PROGRESS: "In Progress",
-    COMPLETED: "Completed",
-    MASTERED: "Mastered"
-  };
-  return texts[status] || status;
+const STATUS_STYLE = {
+  LOCKED: "bg-slate-500/15 text-slate-300 border-slate-500/30",
+  AVAILABLE: "bg-indigo-500/15 text-indigo-300 border-indigo-500/30",
+  IN_PROGRESS: "bg-sky-500/15 text-sky-300 border-sky-500/30",
+  COMPLETED: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
+  MASTERED: "bg-amber-500/15 text-amber-300 border-amber-500/30",
 };
 
-const SUPPORTED_LANGUAGES_MAP = {
-  C: 50,
-  "C++": 54,
-  Java: 62,
-  "Python 3": 71,
-  JavaScript: 63
+const PROGRESS_BY_STATUS = {
+  LOCKED: 0,
+  AVAILABLE: 10,
+  IN_PROGRESS: 50,
+  COMPLETED: 85,
+  MASTERED: 100,
 };
 
+const DIFFICULTY_STYLE = {
+  EASY: "bg-emerald-500/15 text-emerald-300",
+  MEDIUM: "bg-amber-500/15 text-amber-300",
+  HARD: "bg-rose-500/15 text-rose-300",
+};
+
+/**
+ * Level detail page (/levels/:level).
+ * Loads the personalized level (catalog content + user status + assigned
+ * question) from GET /api/levels/{n}. "Start / Continue" calls
+ * POST /api/levels/{n}/start, where the backend validates unlock rules and
+ * can reject locked levels.
+ */
 export default function LevelDetailPage() {
-  const { user } = useAuth();
+  const { level: levelParam } = useParams();
   const navigate = useNavigate();
+  const levelNumber = Number.parseInt(levelParam, 10);
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [levelNumber, setLevelNumber] = useState(1);
-  const [levelData, setLevelData] = useState(null);
-  const [submissionLoading, setSubmissionLoading] = useState(false);
-  const [submissionError, setSubmissionError] = useState(null);
-  const [currentCode, setCurrentCode] = useState("");
-  const [selectedLanguage, setSelectedLanguage] = useState("python");
-  const [executionResult, setExecutionResult] = useState(null);
-  const [submissionResult, setSubmissionResult] = useState(null);
-  const [showPasteNotice, setShowPasteNotice] = useState(false);
+  const [detail, setDetail] = useState(null);
+  const [starting, setStarting] = useState(false);
+  const [actionError, setActionError] = useState(null);
 
-  // Parse level number from URL
-  const params = useSearchParams();
-  const parsedLevel = params.get("level") ? parseInt(params.get("level"), 10) : 1;
-  setLevelNumber(parsedLevel);
-
-  async function loadLevelData() {
+  const loadDetail = useCallback(async () => {
+    if (!Number.isFinite(levelNumber) || levelNumber < 1) {
+      setError("This level does not exist.");
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
-    setExecutionResult(null);
-    setSubmissionResult(null);
-
     try {
-      // Get user profile and progress
-      const [profileResult, progressResult] = await Promise.allSettled([
-        learningService.profile(),
-        learningService.progress(),
-      ]);
-
-      if (profileResult.status !== "fulfilled" || progressResult.status !== "fulfilled") {
-        throw new Error("Failed to load profile or progress");
-      }
-
-      const profile = unwrap(profileResult.value);
-      const progress = unwrap(progressResult.value);
-
-      // Determine level status and details
-      let status = "LOCKED";
-      let title = "";
-      let difficulty = "EASY";
-      let questionId = null;
-
-      if (levelNumber === 1) {
-        // Level 1 is the initial assessment
-        title = "Initial Assessment - Basic Arrays";
-        difficulty = "EASY";
-        status = profile.assessmentCompleted ? "COMPLETED" : "AVAILABLE";
-        questionId = profile.assessmentCompleted ? null : generateAssessmentQuestionId();
-      } else {
-        // Subsequent levels based on skill
-        const minScoreForLevel = (levelNumber - 1) * 15;
-        if (profile.overallSkillScore >= minScoreForLevel) {
-          status = "AVAILABLE";
-          title = `Level ${levelNumber} - ${getTopicForLevel(levelNumber)}`;
-          difficulty = levelNumber <= 3 ? "EASY" : levelNumber <= 7 ? "MEDIUM" : "HARD";
-          questionId = generateQuestionId(levelNumber);
-        } else {
-          status = "LOCKED";
-          title = `Level ${levelNumber} - Locked`;
-          difficulty = "EASY";
-          questionId = null;
-        }
-      }
-
-      setLevelData({
-        levelNumber,
-        title,
-        difficulty,
-        status,
-        questionId,
-        overallLevel: profile.overallLevel || "BEGINNER",
-        overallSkillScore: profile.overallSkillScore || 0.0,
-        assessmentCompleted: profile.assessmentCompleted || false,
-      });
-
+      const res = await learningService.levelDetail(levelNumber);
+      setDetail(unwrap(res));
     } catch (e) {
-      console.error("Failed to load level data:", e);
-      setError("Could not load level details. Please try again.");
+      setError(e?.message || "Could not load level details. Please try again.");
     } finally {
       setLoading(false);
     }
-  }
+  }, [levelNumber]);
 
-  function generateAssessmentQuestionId() {
-    return Math.floor(Math.random() * 1000) + 1;
-  }
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadDetail();
+  }, [loadDetail]);
 
-  function generateQuestionId(levelNumber) {
-    return levelNumber * 100 + 50;
-  }
-
-  // Handle code execution
-  const handleRun = useCallback((code, language) => {
-    setExecutionResult(null);
-
-    fetch("/api/code/run", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": `Bearer ${user?.jwtToken || ''}`
-      },
-      body: JSON.stringify({
-        sourceCode: code,
-        languageId: getJudge0LanguageId(language),
-        input: ""
-      })
-    })
-    .then(async (res) => {
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.message || "Execution failed");
-      setExecutionResult(data);
-    })
-    .catch((err) => {
-      console.error("Execution error:", err);
-      setExecutionResult({
-        status: "ERROR",
-        message: err.message || "Execution failed"
-      });
-    });
-  }, [user]);
-
-  const getJudge0LanguageId = (language) => {
-    const map = {
-      C: 50,
-      "C++": 54,
-      Java: 62,
-      "Python 3": 71,
-      JavaScript: 63
-    };
-    return map[language] || 71;
-  };
-
-  // Handle code submission
-  const handleSubmit = useCallback(async () => {
-    if (!currentCode.trim()) {
-      setSubmissionError("Please enter some code first.");
-      return;
-    }
-
-    setSubmissionLoading(true);
-    setSubmissionError(null);
-
+  const handleStart = async () => {
+    if (starting) return;
+    setStarting(true);
+    setActionError(null);
     try {
-      const result = await submissionService.submit({
-        problemId: levelData?.questionId,
-        sourceCode: currentCode,
-        programmingLanguage: selectedLanguage
-      });
-
-      const unwrapped = unwrap(result);
-      setSubmissionResult(unwrapped);
-
-      // Poll for final verdict
-      if (unwrapped?.executionStatus !== "COMPLETED" && unwrapped?.executionStatus !== "FAILED") {
-        const finalResult = await submissionService.poll(unwrapped.id);
-        setSubmissionResult(unwrap(finalResult));
+      const res = await learningService.startLevel(levelNumber);
+      const updated = unwrap(res);
+      setDetail(updated);
+      if (updated?.questionId) {
+        navigate(`/questions/${updated.questionId}`);
       }
-
     } catch (e) {
-      console.error("Submission error:", e);
-      setSubmissionError("Submission failed. Please try again.");
+      setActionError(e?.message || "Could not start this level. Please try again.");
     } finally {
-      setSubmissionLoading(false);
+      setStarting(false);
     }
-  }, [currentCode, selectedLanguage, levelData?.questionId, submissionService]);
-
-  // Handle language change
-  const handleLanguageChange = useCallback((language) => {
-    setSelectedLanguage(language);
-    setCurrentCode(""); // Clear code when changing language
-  }, []);
-
-  // Handle code change (with paste restriction notice)
-  const handleCodeChange = useCallback((code) => {
-    setCurrentCode(code);
-    if (levelData?.status === "IN_PROGRESS") {
-      setShowPasteNotice(true);
-    }
-  }, [levelData?.status]);
-
-  if (!user) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <Icon name="warning" size={64} className="text-quiet" />
-        <p className="mt-4 text-text">Please log in to access level details.</p>
-      </div>
-    );
-  }
+  };
 
   if (loading) return <Loading message="Loading level details..." />;
 
-  if (error) return (
-    <Alert type="error">
-      <Icon name="alert-circle" size={32} />
-      <p>{error}</p>
-    </Alert>
-  );
-
-  // Check if level can be accessed
-  const canAccessLevel = levelData &&
-    (levelData.status === "AVAILABLE" || levelData.status === "IN_PROGRESS" || levelData.status === "COMPLETED" || levelData.status === "MASTERED");
-
-  if (!canAccessLevel && levelData?.status === "LOCKED") {
+  if (error) {
     return (
-      <div className="min-h-screen bg-code-bg p-8">
-        <div className="max-w-md mx-auto text-center">
-          <Icon name="lock" size={64} className="text-quiet mb-4" />
-          <h2 className="text-2xl font-bold text-text-h">Level Locked</h2>
-          <p className="text-sub mb-6">Complete previous levels to unlock Level {levelNumber}</p>
-          <button className="btn outline" onClick={() => navigate("/levels")}>
-            Go to Levels
-          </button>
+      <div className="space-y-4">
+        <Alert type="error">{error}</Alert>
+        <div className="flex gap-2">
+          <button type="button" className="btn primary" onClick={loadDetail}>Try again</button>
+          <Link to="/levels" className="btn secondary">Back to Levels</Link>
         </div>
       </div>
     );
   }
 
-  // verdictColor function
-  const verdictColor = (verdict) => {
-    const colors = {
-      ACCEPTED: "bg-green-100 text-green-800",
-      WRONG_ANSWER: "bg-red-100 text-red-800",
-      COMPILATION_ERROR: "bg-orange-100 text-orange-800",
-      RUNTIME_ERROR: "bg-red-100 text-red-800",
-      TIME_LIMIT_EXCEEDED: "bg-orange-100 text-orange-800",
-      MEMORY_LIMIT_EXCEEDED: "bg-orange-100 text-orange-800"
-    };
-    return colors[verdict] || "bg-gray-100 text-gray-800";
-  };
+  if (!detail) return null;
+
+  const status = String(detail.status || "LOCKED").toUpperCase();
+  const difficulty = String(detail.difficulty || "EASY").toUpperCase();
+  const locked = status === "LOCKED";
+  const completed = status === "COMPLETED" || status === "MASTERED";
+  const progress = PROGRESS_BY_STATUS[status] ?? 0;
+  const stars = detail.stars ?? 0;
 
   return (
-    <div className="min-h-screen bg-code-bg">
-      <div className="container mx-auto py-8 max-w-5xl">
-        {/* Header */}
-        <div className="mb-6">
-          <a to="/levels" className="flex items-center gap-2 text-sub mb-2">
-            <Icon name="arrow-left" size={16} />
-            <span>Back to Levels</span>
-          </a>
-          <h1 className="text-3xl font-bold text-text-h">
-            <Icon name="code" size={24} /> Level {levelData?.levelNumber}
-          </h1>
-          <p className="text-sub">
-            {levelData?.title} • {levelData?.difficulty} • {levelData?.overallLevel}
-          </p>
-        </div>
+    <div className="mx-auto max-w-4xl space-y-5">
+      <div>
+        <Link to="/levels" className="inline-flex items-center gap-2 text-sm text-sub hover:text-accent">
+          <Icon name="arrow" size={15} className="rotate-180" />
+          <span>Back to Learning Path</span>
+        </Link>
+      </div>
 
-        {/* Level Status Banner */}
-        <div className="mb-4 rounded-xl p-3">
-          {getStatusClasses(levelData?.status)}
-          <div className="flex items-center gap-2">
-            <Icon
-              name={levelData?.status === "COMPLETED" ? "check-circle" :
-                levelData?.status === "MASTERED" ? "trophy" :
-                levelData?.status === "AVAILABLE" ? "play" :
-                levelData?.status === "IN_PROGRESS" ? "pause" : "lock"}
-              size={16}
-            />
-            <span className="font-medium text-sub">
-              {getStatusText(levelData?.status)}
-            </span>
-          </div>
-        </div>
-
-        {/* Level Info Card */}
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <Icon name="info" size={16} /> Level Details
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-2 gap-4 mb-4">
-              <div>
-                <span className="text-sub">Level Number</span>
-                <p className="font-medium text-text">{levelData?.levelNumber}</p>
-              </div>
-              <div>
-                <span className="text-sub">Difficulty</span>
-                <p className="font-medium text-text">{levelData?.difficulty}</p>
-              </div>
-              <div>
-                <span className="text-sub">Learning Objective</span>
-                <p className="font-medium text-sub">{getLearningObjective(levelData?.levelNumber, levelData?.difficulty)}</p>
-              </div>
-              <div>
-                <span className="text-sub">XP Reward</span>
-                <p className="font-medium text-text">
-                  {100 + (levelData?.levelNumber - 1) * 50}
-                </p>
-              </div>
+      {/* Overview header */}
+      <section className="relative overflow-hidden rounded-2xl border border-border bg-surface p-6 shadow-card">
+        <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-indigo-500/10 blur-2xl" />
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex items-start gap-4">
+            <div className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-full border-2 text-xl font-extrabold ${
+              locked ? "border-border bg-muted text-quiet" : "border-indigo-400 bg-indigo-500 text-white"
+            }`}>
+              {locked ? <Icon name="lock" size={22} /> : completed ? <Icon name="check" size={26} /> : detail.levelNumber}
             </div>
-          </CardContent>
-        </Card>
-
-        {/* Progress indicator */}
-        <div className="mt-4 p-3 rounded-xl bg-code-bg">
-          <span className="text-sub">Progress</span>
-          <div className="w-full bg-border rounded-full h-2">
-            <div
-              className={levelData?.status === "COMPLETED" ? "bg-green-500" : levelData?.status === "MASTERED" ? "bg-gold-500" : levelData?.status === "AVAILABLE" ? "bg-blue-500" : "bg-gray-500"}
-              style={{ width: `${levelData?.status === "COMPLETED" ? 100 : levelData?.status === "MASTERED" ? 80 : levelData?.status === "AVAILABLE" ? 60 : 30}%` }}
-            />
+            <div>
+              <span className="text-[11px] font-bold uppercase tracking-widest text-quiet">Level {detail.levelNumber}</span>
+              <h1 className="mt-0.5 text-2xl font-extrabold tracking-tight text-text-h">{detail.title}</h1>
+              <p className="mt-1 max-w-2xl text-sm text-sub">{detail.description}</p>
+            </div>
           </div>
-          <span className="text-xs text-quiet ml-2">
-            {levelData?.status === "COMPLETED" ? "100%" : levelData?.status === "MASTERED" ? "80%" : levelData?.status === "AVAILABLE" ? "60%" : "Just started"}
+          <span className={`rounded-full border px-3 py-1 text-xs font-bold uppercase tracking-wide ${STATUS_STYLE[status] || STATUS_STYLE.LOCKED}`}>
+            {STATUS_LABEL[status] || status}
           </span>
         </div>
 
-        {/* Coding Workspace */}
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <Icon name="editor" size={16} /> Code Editor
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {/* Paste restriction notice */}
-            {showPasteNotice && levelData?.status === "IN_PROGRESS" && (
-              <div className="mb-3 p-3 bg-yellow-50 rounded border-yellow-200 text-yellow-700 text-xs mb-3">
-                <Icon name="info" size={12} /> Paste is disabled during level challenges. Write your solution in the editor.
-              </div>
+        <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="rounded-xl border border-border bg-bg p-3">
+            <p className="text-[11px] uppercase tracking-wide text-quiet">Difficulty</p>
+            <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-bold ${DIFFICULTY_STYLE[difficulty] || DIFFICULTY_STYLE.EASY}`}>
+              {difficulty}
+            </span>
+          </div>
+          <div className="rounded-xl border border-border bg-bg p-3">
+            <p className="text-[11px] uppercase tracking-wide text-quiet">XP reward</p>
+            <p className="mt-1 text-sm font-bold text-amber-300">+{detail.xpReward ?? 100} XP</p>
+          </div>
+          <div className="rounded-xl border border-border bg-bg p-3">
+            <p className="text-[11px] uppercase tracking-wide text-quiet">Topic</p>
+            <p className="mt-1 truncate text-sm font-bold text-text-h">{detail.moduleName || "General"}</p>
+          </div>
+          <div className="rounded-xl border border-border bg-bg p-3">
+            <p className="text-[11px] uppercase tracking-wide text-quiet">Available challenges</p>
+            <p className="mt-1 text-sm font-bold text-text-h">{detail.availableChallenges ?? 0}</p>
+          </div>
+        </div>
+
+        <div className="mt-5">
+          <div className="flex items-center justify-between text-xs text-sub">
+            <span>Progress</span>
+            <span className="font-semibold text-text-h">{progress}%</span>
+          </div>
+          <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-muted">
+            <div className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-cyan-400 transition-all" style={{ width: `${progress}%` }} />
+          </div>
+        </div>
+
+        {actionError && <div className="mt-4"><Alert type="error">{actionError}</Alert></div>}
+
+        {locked ? (
+          <div className="mt-5 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-bg p-4">
+            <Icon name="lock" size={20} className="text-quiet" />
+            <p className="flex-1 text-sm text-sub">
+              {detail.unlockRequirement || "Complete the previous level to unlock this level."}
+            </p>
+            <Link to="/levels" className="btn secondary">Back to Path</Link>
+          </div>
+        ) : (
+          <div className="mt-5 flex flex-wrap items-center gap-3">
+            {!completed && (
+              <button type="button" className="btn primary" onClick={handleStart} disabled={starting}>
+                <Icon name="play" size={15} />
+                {starting ? "Preparing..." : status === "IN_PROGRESS" ? "Continue Level" : "Start Level"}
+              </button>
             )}
-
-            <CodeEditor
-              value={currentCode}
-              language={selectedLanguage}
-              onChange={handleCodeChange}
-              readOnly={levelData?.status === "COMPLETED" || levelData?.status === "MASTERED"}
-              height="400px"
-            />
-
-            {/* Action buttons */}
-            <div className="mt-4 flex gap-2 flex-wrap">
-              {levelData?.status === "LOCKED" && (
-                <button className="btn disabled" disabled>
-                  <Icon name="lock" size={14} /> Locked
-                </button>
-              )}
-              {levelData?.status === "AVAILABLE" && (
-                <button className="btn primary" onClick={() => setShowPasteNotice(true)}>
-                  <Icon name="play" size={14} /> Start Level
-                </button>
-              )}
-              {levelData?.status === "IN_PROGRESS" && (
-                <>
-                  <button className="btn outline" onClick={handleSubmit}>
-                    <Icon name="paper-plane" size={14} /> Submit
-                  </button>
-                  <button className="btn outline" onClick={() => setCurrentCode("")}>
-                    <Icon name="undo" size={14} /> Reset
-                  </button>
-                  <button className="btn outline" disabled>
-                    <Icon name="play" size={14} /> Run
-                  </button>
-                </>
-              )}
-              {levelData?.status === "COMPLETED" && (
-                <button className="btn success" disabled>
-                  <Icon name="trophy" size={14} /> Completed
-                </button>
-              )}
-              {levelData?.status === "MASTERED" && (
-                <button className="btn success" disabled>
-                  <Icon name="crown" size={14} /> Mastered
-                </button>
-              )}
-            </div>
-
-            {/* Output console */}
-            {executionResult && (
-              <div className="mt-4 p-3 rounded border-t border-accent">
-                <div className="flex items-center justify-between text-xs text-sub mb-2">
-                  <span>Output</span>
-                  <span>{executionResult?.status || '—'}</span>
-                </div>
-                <pre className="text-xs code-block whitespace-pre-wrap">
-                  {executionResult?.stdout || 'No output'}
-                </pre>
-                {executionResult?.stderr && (
-                  <p className="mt-1 text-xs text-error">
-                    {executionResult?.stderr}
-                  </p>
-                )}
-                {executionResult?.compileOutput && (
-                  <p className="mt-1 text-xs text-error">
-                    {executionResult?.compileOutput}
-                  </p>
-                )}
-              </div>
+            {detail.questionId && (
+              <Link to={`/questions/${detail.questionId}`} className="btn secondary">
+                <Icon name="code" size={15} /> Open Assigned Question
+              </Link>
             )}
-
-            {/* Submission result */}
-            {submissionResult && (
-              <div className="mt-4 p-3 rounded border-t border-success">
-                <div className="flex items-center justify-between text-xs text-sub mb-2">
-                  <span>Verdict</span>
-                  <span className={verdictColor(submissionResult?.verdict)}>
-                    {submissionResult?.verdict}
-                  </span>
-                </div>
-                <div className="grid grid-cols-2 gap-2 text-sm">
-                  <div>
-                    <span className="block text-sub">Passed</span>
-                    <span className="font-medium">{submissionResult?.passedTestCases || 0}</span>
-                  </div>
-                  <div>
-                    <span className="block text-sub">Total</span>
-                    <span className="font-medium">{submissionResult?.totalTestCases || 0}</span>
-                  </div>
-                  <div>
-                    <span className="block text-sub">Time</span>
-                    <span className="font-medium">{submissionResult?.executionTime?.toFixed(2) || '—'}s</span>
-                  </div>
-                  <div>
-                    <span className="block text-sub">Memory</span>
-                    <span className="font-medium">{submissionResult?.memoryUsed || '—'}KB</span>
-                  </div>
-                </div>
-                <p className="mt-2 text-sub">
-                  {submissionResult?.compilationOutput || submissionResult?.stderr || ''}
-                </p>
-              </div>
+            {completed && detail.nextLevelNumber && (
+              <Link to={`/levels/${detail.nextLevelNumber}`} className="btn primary">
+                Next: Level {detail.nextLevelNumber} <Icon name="chevron" size={14} />
+              </Link>
             )}
-          </CardContent>
-        </Card>
-
-        {/* Progression info */}
-        {levelData?.status !== "COMPLETED" && levelData?.status !== "MASTERED" && (
-          <Card>
-            <CardHeader>
-              <CardTitle>
-                <Icon name="arrow-up-right" size={16} /> Next Level
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sub mb-2">Performance on this level will determine your next challenge.</p>
-              <div className="grid grid-cols-2 gap-2 text-sm">
-                <div>
-                  <span className="text-sub">Accuracy needed</span>
-                  <p className="font-medium">{levelData?.difficulty === "EASY" ? "70%" : levelData?.difficulty === "MEDIUM" ? "75%" : "80%"} </p>
-                </div>
-                <div>
-                  <span className="text-sub">Recommended next</span>
-                  <p className="font-medium">Level {levelData?.levelNumber + 1} - {getTopicForLevel(levelData?.levelNumber + 1)}</p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+          </div>
         )}
+      </section>
+
+      {/* Objectives + skills */}
+      <div className="grid gap-4 md:grid-cols-2">
+        <section className="rounded-2xl border border-border bg-surface p-5">
+          <h2 className="flex items-center gap-2 text-sm font-bold text-text-h">
+            <Icon name="target" size={16} /> Learning Objectives
+          </h2>
+          <ul className="mt-3 space-y-2">
+            {(detail.learningObjectives || []).map((obj, i) => (
+              <li key={i} className="flex items-start gap-2 text-sm text-sub">
+                <Icon name="check" size={15} className="mt-0.5 shrink-0 text-emerald-400" />
+                <span>{obj}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="rounded-2xl border border-border bg-surface p-5">
+          <h2 className="flex items-center gap-2 text-sm font-bold text-text-h">
+            <Icon name="graduation" size={16} /> Required Skills
+          </h2>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {(detail.requiredSkills || []).map((skill, i) => (
+              <span key={i} className="rounded-full border border-border bg-bg px-3 py-1 text-xs font-semibold text-sub">
+                {skill}
+              </span>
+            ))}
+          </div>
+          {detail.recommendationReason && (
+            <p className="mt-4 rounded-xl border border-border bg-bg p-3 text-xs leading-relaxed text-sub">
+              {detail.recommendationReason}
+            </p>
+          )}
+        </section>
       </div>
+
+      {/* Assigned question */}
+      <section className="rounded-2xl border border-border bg-surface p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="flex items-center gap-2 text-sm font-bold text-text-h">
+              <Icon name="book" size={16} /> Level Challenge
+            </h2>
+            {detail.questionId ? (
+              <div className="mt-2">
+                <p className="text-base font-bold text-text-h">{detail.questionTitle || `Question #${detail.questionId}`}</p>
+                <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-sub">
+                  {detail.questionDifficulty && (
+                    <span className={`rounded-full px-2 py-0.5 font-bold ${DIFFICULTY_STYLE[String(detail.questionDifficulty).toUpperCase()] || DIFFICULTY_STYLE.EASY}`}>
+                      {String(detail.questionDifficulty).toUpperCase()}
+                    </span>
+                  )}
+                  {detail.questionModuleName && <span>{detail.questionModuleName}</span>}
+                </div>
+              </div>
+            ) : (
+              <p className="mt-2 text-sm text-sub">
+                {locked ? "Complete the previous level to reveal this challenge." : "A challenge will be assigned when you start the level."}
+              </p>
+            )}
+          </div>
+          {detail.questionId && !locked && (
+            <Link to={`/questions/${detail.questionId}`} className="btn primary">
+              <Icon name="code" size={15} /> Solve Challenge
+            </Link>
+          )}
+        </div>
+
+        {completed && (
+          <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl border border-border bg-bg p-4 sm:grid-cols-3">
+            <div>
+              <p className="text-[11px] uppercase tracking-wide text-quiet">Score</p>
+              <p className="mt-1 text-sm font-bold text-text-h">{detail.score != null ? `${Math.round(detail.score)}%` : "—"}</p>
+            </div>
+            <div>
+              <p className="text-[11px] uppercase tracking-wide text-quiet">XP earned</p>
+              <p className="mt-1 text-sm font-bold text-emerald-300">+{detail.xpEarned ?? 0} XP</p>
+            </div>
+            <div>
+              <p className="text-[11px] uppercase tracking-wide text-quiet">Stars</p>
+              <p className="mt-1 text-sm font-bold text-amber-300">{stars} / 3</p>
+            </div>
+          </div>
+        )}
+      </section>
+
+      {detail.nextLevelNumber && !completed && !locked && (
+        <section className="rounded-2xl border border-border bg-surface p-5">
+          <h2 className="flex items-center gap-2 text-sm font-bold text-text-h">
+            <Icon name="trend" size={16} /> Next on your path
+          </h2>
+          <p className="mt-2 text-sm text-sub">
+            Complete this level to unlock Level {detail.nextLevelNumber}: {detail.nextLevelTitle}.
+          </p>
+        </section>
+      )}
     </div>
   );
-}
-
-function generateAssessmentQuestionId() {
-  return Math.floor(Math.random() * 1000) + 1;
-}
-
-function generateQuestionId(levelNumber) {
-  return levelNumber * 100 + 50;
-}
-
-function getTopicForLevel(levelNumber) {
-  const topics = ["Arrays", "Strings", "Dynamic Programming", "Graphs", "Trees", "Hash Tables", "Recursion"];
-  return topics[(levelNumber - 1) % topics.length];
-}
-
-function getLearningObjective(levelNumber, difficulty) {
-  const objectives = [
-    "Master fundamental programming concepts",
-    "Learn problem-solving strategies",
-    "Develop efficient code optimization techniques",
-    "Apply algorithms to real-world problems",
-    "Build scalable solutions",
-    "Master advanced data structures",
-    "Prepare for technical interviews"
-  ];
-  return objectives[levelNumber - 1] || "Continue your coding journey";
 }

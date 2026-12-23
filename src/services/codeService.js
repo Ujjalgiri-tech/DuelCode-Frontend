@@ -1,34 +1,67 @@
 import { api } from "./api";
 
 /**
- * Code execution API. All execution happens on the backend via Judge0;
- * no Judge0 credentials are ever sent to or stored in the frontend.
+ * Code execution API (backend-only OnlineCompiler.io key; never sent from here).
+ * - languages()          GET  /api/languages (legacy Judge0 list)
+ * - executionLanguages() GET  /api/code/languages (OnlineCompiler languages)
+ * - run                  POST /api/code/run      (custom input only)
+ * - submit               POST /api/code/submit   (database test cases)
  */
 export const codeService = {
-  /** GET /api/languages -> supported languages with real Judge0 ids */
+  /** Legacy language list (GET /api/languages). */
   languages() {
     return api.get("/api/languages");
   },
 
-  /** POST /api/code/run -> execute against custom input only */
-  run({ sourceCode, languageId, input, timeLimitSeconds, memoryLimitMb }) {
-    return api.post("/api/code/run", {
+  /** OnlineCompiler-backed executable languages (Python, Java, C, C++). */
+  executionLanguages() {
+    return api.get("/api/code/languages");
+  },
+
+  /** Run against custom input only. */
+  run({ sourceCode, language, languageId, input, timeLimitSeconds, memoryLimitMb }) {
+    const payload = {
       sourceCode,
-      languageId,
+      ...(language ? { language } : { languageId }),
       input: input ?? "",
       ...(timeLimitSeconds ? { timeLimitSeconds } : {}),
       ...(memoryLimitMb ? { memoryLimitMb } : {}),
-    });
+    };
+    return api.post("/api/code/run", payload);
   },
 
-  /** POST /api/code/submit -> judge against visible+hidden tests; final verdict */
-  submit({ questionId, sourceCode, languageId, programmingLanguage }) {
+  /** Judge against the problem's database test cases. */
+  submit({ problemId, questionId, sourceCode, language, languageId, programmingLanguage }) {
+    if (language) {
+      return api.post("/api/code/submit", { problemId, sourceCode, language });
+    }
+    // Legacy call shape kept for older callers/tests.
     return api.post("/api/code/submit", {
       questionId,
       sourceCode,
       ...(languageId != null ? { languageId } : {}),
       ...(programmingLanguage ? { programmingLanguage } : {}),
     });
+  },
+
+  /** Current user's submissions for one problem (paginated). */
+  problemSubmissions(problemId, params) {
+    return api.get(`/api/code/problems/${problemId}/submissions`, params);
+  },
+
+  /** Submission detail (owner or admin only). */
+  submissionDetail(id) {
+    return api.get(`/api/code/submissions/${id}`);
+  },
+
+  /** Coding timer session for a problem (or null). */
+  getSession(problemId) {
+    return api.get(`/api/code/sessions/${problemId}`);
+  },
+
+  /** Sync coding timer/analytics session. */
+  syncSession(payload) {
+    return api.post("/api/code/sessions/sync", payload);
   },
 };
 

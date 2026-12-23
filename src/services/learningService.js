@@ -38,6 +38,17 @@ export const learningService = {
 
   /** GET /api/learning/admin/overview (admin only) */
   adminOverview() { return api.get("/api/learning/admin/overview"); },
+
+  // ---------- personalized level path (/api/levels/**) ----------
+
+  /** GET /api/levels/map -> LevelMapDTO (personalized nodes + catalog content) */
+  levelMap() { return api.get("/api/levels/map"); },
+
+  /** GET /api/levels/{levelNumber} -> LevelDetailDTO */
+  levelDetail(levelNumber) { return api.get(`/api/levels/${levelNumber}`); },
+
+  /** POST /api/levels/{levelNumber}/start -> LevelDetailDTO (backend validates unlock) */
+  startLevel(levelNumber) { return api.post(`/api/levels/${levelNumber}/start`); },
 };
 
 export default learningService;

@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, ShieldCheck } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { authService } from "../../services/authService";
-import { API_BASE } from "../../services/api";
+import { API_BASE, setRemember, getRemember } from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
 import { useAuthModal } from "../../context/useAuthModal";
 import { Spinner } from "../common/Spinner";
@@ -12,7 +12,8 @@ import { GoogleIcon } from "./GoogleIcon";
 
 /**
  * Login form rendered inside the shared AuthModal.
- * Uses the existing POST /api/auth/login contract and token persistence.
+ * POST /api/auth/login with the real backend contract and JWT persistence.
+ * "Remember me" keeps the JWT in localStorage; unchecked uses sessionStorage.
  */
 export function LoginForm() {
   const { login } = useAuth();
@@ -20,6 +21,7 @@ export function LoginForm() {
   const navigate = useNavigate();
 
   const [form, setForm] = useState({ identifier: "", password: "" });
+  const [remember, setRememberState] = useState(() => getRemember());
   const [errors, setErrors] = useState({});
   const [serverError, setServerError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -33,6 +35,10 @@ export function LoginForm() {
   const validate = () => {
     const e = {};
     if (!form.identifier.trim()) e.identifier = "Email address is required";
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.identifier.trim()) && !form.identifier.includes(" ")) {
+      // Allow usernames without "@" as the backend accepts email-or-username.
+      if (form.identifier.includes("@")) e.identifier = "Enter a valid email";
+    }
     if (!form.password) e.password = "Password is required";
     setErrors(e);
     return Object.keys(e).length === 0;
@@ -45,21 +51,19 @@ export function LoginForm() {
     setLoading(true);
     setServerError("");
     try {
+      setRemember(remember);
       const res = await authService.login({
         identifier: form.identifier.trim(),
         password: form.password,
       });
       login(res); // store token + current user through existing auth mechanism
       closeAuthModal();
-      // Successful login → user dashboard (admins get the admin panel).
       const roles = Array.isArray(res?.user?.roles) ? res.user.roles : [];
       navigate(roles.includes("ROLE_ADMIN") ? "/admin" : "/dashboard", {
         replace: true,
       });
     } catch (err) {
-      // mustChangePassword accounts (e.g. bootstrap admin) cannot log in
-      // until they rotate the password: switch to the forced-change view.
-      if (authService.isPasswordChangeRequired(err)) {
+      if (authService.isPasswordChangeRequired?.(err)) {
         openForcePasswordChange(form.identifier.trim());
         return;
       }
@@ -108,6 +112,15 @@ export function LoginForm() {
       />
 
       <div className="auth-modal__forgot-row">
+        <label className="auth-modal__remember" htmlFor="auth-login-remember">
+          <input
+            id="auth-login-remember"
+            type="checkbox"
+            checked={remember}
+            onChange={(e) => setRememberState(e.target.checked)}
+          />
+          <span>Remember me</span>
+        </label>
         <button type="button" className="auth-modal__link auth-modal__forgot" onClick={openForgotPassword}>
           Forgot password
         </button>
@@ -119,19 +132,23 @@ export function LoginForm() {
       </button>
 
       <div className="auth-modal__divider" aria-hidden="true">
-        <span>or</span>
+        <span>or continue with</span>
       </div>
 
       <button
         type="button"
         className="auth-modal__oauth"
-        onClick={() => navigate("/auth/otp-login", { replace: true })}
+        onClick={() => { window.location.href = googleHref; }}
       >
-        <ArrowRight size={14} /> Use email OTP
+        <GoogleIcon /> Continue with Google
       </button>
 
-      <button type="button" className="auth-modal__oauth" onClick={() => { window.location.href = googleHref; }}>
-        <GoogleIcon /> Continue with Google
+      <button
+        type="button"
+        className="auth-modal__oauth auth-modal__oauth--secondary"
+        onClick={() => navigate("/auth/otp-login", { replace: true })}
+      >
+        <ShieldCheck size={15} aria-hidden="true" /> Use email OTP
       </button>
 
       <p className="auth-modal__footer">

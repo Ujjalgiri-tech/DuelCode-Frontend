@@ -1,29 +1,43 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { ArrowLeft, ArrowRight, MailCheck } from "lucide-react";
 import { useAuthModal } from "../../context/useAuthModal";
+import { authService } from "../../services/authService";
+import { Spinner } from "../common/Spinner";
 import { Field } from "./Field";
+import { PasswordInput } from "./PasswordInput";
+
+const RESEND_COOLDOWN_SECONDS = 60;
 
 /**
- * Forgot Password view inside the shared AuthModal.
+ * Forgot / reset password flow inside the shared AuthModal.
  *
- * The DuelCode Spring Boot backend does not expose a password-reset
- * endpoint, so no reset request is sent and no success is claimed.
- * If a backend reset API becomes available, submit it here and only
- * report success when the backend confirms.
+ * Step 1: submit email to POST /api/auth/forgot-password (backend sends a
+ * 6-digit reset code when an active account exists).
+ * Step 2: enter the code + new password; POST /api/auth/reset-password.
+ * Every state is driven by real backend responses; no fake success.
  */
 export function ForgotPasswordForm() {
   const { openLogin } = useAuthModal();
+  const [step, setStep] = useState("email");
   const [email, setEmail] = useState("");
+  const [otp, setOtp] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmNewPassword, setConfirmNewPassword] = useState("");
   const [errors, setErrors] = useState({});
-  const [notice, setNotice] = useState(""); // honest server-side outcome only
+  const [serverError, setServerError] = useState("");
+  const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(false);
+  const [countdown, setCountdown] = useState(0);
 
-  const handleChange = (e) => {
-    setEmail(e.target.value);
-    setErrors({});
-    setNotice("");
-  };
+  useEffect(() => {
+    if (countdown <= 0) return undefined;
+    const id = setTimeout(() => setCountdown((c) => c - 1), 1000);
+    return () => clearTimeout(id);
+  }, [countdown]);
 
-  const validate = () => {
+  const clearStatus = () => { setErrors({}); setServerError(""); setNotice(""); };
+
+  const validateEmail = () => {
     const e = {};
     if (!email.trim()) e.email = "Email address is required";
     else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) e.email = "Enter a valid email";
@@ -31,52 +45,185 @@ export function ForgotPasswordForm() {
     return Object.keys(e).length === 0;
   };
 
-  const handleSubmit = async (e) => {
+  const handleSendCode = async (e) => {
     e.preventDefault();
     if (loading) return;
-    if (!validate()) return;
+    if (!validateEmail()) return;
     setLoading(true);
-    setNotice("");
-    // No password-reset API exists in the DuelCode backend.
-    // Report that honestly; never claim an email was sent.
-    setNotice(
-      "Password reset isn't available yet. No reset email was sent. Contact an administrator or check back later."
-    );
-    setLoading(false);
+    clearStatus();
+    try {
+      await authService.forgotPassword({ email: email.trim().toLowerCase() });
+      setStep("reset");
+      setCountdown(RESEND_COOLDOWN_SECONDS);
+      setNotice("If an account exists for this email, a 6-digit reset code has been sent.");
+    } catch (err) {
+      setServerError(err.message || "Could not start password reset. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   };
 
-  return (
-    <form className="auth-modal__form" onSubmit={handleSubmit} noValidate>
-      {notice && (
-        <div className="auth-modal__error" role="alert">
-          {notice}
-        </div>
-      )}
+  const handleResend = async () => {
+    if (loading || countdown > 0) return;
+    setLoading(true);
+    clearStatus();
+    try {
+      await authService.resendOtp({ email: email.trim().toLowerCase(), purpose: "PASSWORD_RESET" });
+      setCountdown(RESEND_COOLDOWN_SECONDS);
+      setNotice("A new reset code was sent to your email.");
+    } catch (err) {
+      setServerError(err.message || "Could not resend the code. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
-      <Field
-        id="auth-forgot-email"
-        name="email"
-        label="Email address"
-        type="email"
-        autoComplete="email"
-        placeholder="you@example.com"
-        value={email}
-        onChange={handleChange}
-        error={errors.email}
-        required
-        autoFocus
-      />
+  const handleReset = async (e) => {
+    e.preventDefault();
+    if (loading) return;
+    const errs = {};
+    if (!/^\d{6}$/.test(otp.trim())) errs.otp = "Enter the 6-digit reset code";
+    if (!newPassword) errs.newPassword = "New password is required";
+    else if (newPassword.length < 6 || newPassword.length > 100) errs.newPassword = "Password must be between 6 and 100 characters";
+    if (!confirmNewPassword) errs.confirmNewPassword = "Please confirm your new password";
+    else if (newPassword !== confirmNewPassword) errs.confirmNewPassword = "Passwords do not match";
+    setErrors(errs);
+    if (Object.keys(errs).length) return;
+    setLoading(true);
+    clearStatus();
+    try {
+      await authService.resetPassword({
+        email: email.trim().toLowerCase(),
+        otp: otp.trim(),
+        newPassword,
+        confirmNewPassword,
+      });
+      setStep("done");
+      setNotice("Your password was reset. You can now sign in with your new password.");
+    } catch (err) {
+      const serverFields = err.fieldErrors || {};
+      if (Object.keys(serverFields).length) setErrors(serverFields);
+      setServerError(err.message || "Password reset failed. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
-      <button type="submit" className="auth-modal__submit" disabled={loading} aria-busy={loading}>
-        Send Reset Link
-      </button>
+  if (step === "email") {
+    return (
+      <form className="auth-modal__form" onSubmit={handleSendCode} noValidate>
+        {serverError && <div className="auth-modal__error" role="alert">{serverError}</div>}
+        {notice && <div className="auth-modal__success" role="status">{notice}</div>}
 
-      <p className="auth-modal__footer">
-        <button type="button" className="auth-modal__link auth-modal__switch" onClick={openLogin}>
-          Back to Login
+        <Field
+          id="auth-forgot-email"
+          name="email"
+          label="Email address"
+          type="email"
+          autoComplete="email"
+          placeholder="you@example.com"
+          value={email}
+          onChange={(e) => { setEmail(e.target.value); clearStatus(); }}
+          error={errors.email}
+          required
+          autoFocus
+        />
+
+        <button type="submit" className="auth-modal__submit" disabled={loading} aria-busy={loading}>
+          {loading ? <Spinner size="sm" /> : <MailCheck size={17} aria-hidden="true" />}
+          Send Reset Link
         </button>
-      </p>
-    </form>
+
+        <p className="auth-modal__footer">
+          <button type="button" className="auth-modal__link auth-modal__switch" onClick={openLogin}>
+            Back to Login
+          </button>
+        </p>
+      </form>
+    );
+  }
+
+  if (step === "reset") {
+    return (
+      <form className="auth-modal__form" onSubmit={handleReset} noValidate>
+        {serverError && <div className="auth-modal__error" role="alert">{serverError}</div>}
+        {notice && <div className="auth-modal__success" role="status">{notice}</div>}
+
+        <Field
+          id="auth-reset-otp"
+          name="otp"
+          label="Reset code"
+          type="text"
+          autoComplete="one-time-code"
+          placeholder="6-digit code"
+          value={otp}
+          onChange={(e) => { setOtp(e.target.value.replace(/\D/g, "").slice(0, 6)); clearStatus(); }}
+          error={errors.otp}
+          required
+          autoFocus
+          maxLength={6}
+        />
+
+        <PasswordInput
+          id="auth-reset-new-password"
+          name="newPassword"
+          label="New password"
+          autoComplete="new-password"
+          placeholder="At least 6 characters"
+          value={newPassword}
+          onChange={(e) => { setNewPassword(e.target.value); clearStatus(); }}
+          error={errors.newPassword}
+          required
+        />
+
+        <PasswordInput
+          id="auth-reset-confirm-password"
+          name="confirmNewPassword"
+          label="Confirm new password"
+          autoComplete="new-password"
+          placeholder="Re-enter new password"
+          value={confirmNewPassword}
+          onChange={(e) => { setConfirmNewPassword(e.target.value); clearStatus(); }}
+          error={errors.confirmNewPassword}
+          required
+        />
+
+        <div className="auth-modal__forgot-row">
+          <button
+            type="button"
+            className="auth-modal__link auth-modal__forgot"
+            disabled={loading || countdown > 0}
+            onClick={handleResend}
+          >
+            {countdown > 0 ? `Resend code in ${countdown}s` : "Resend reset code"}
+          </button>
+        </div>
+
+        <button type="submit" className="auth-modal__submit" disabled={loading} aria-busy={loading}>
+          {loading ? <Spinner size="sm" /> : <ArrowRight size={17} aria-hidden="true" />}
+          Reset Password
+        </button>
+
+        <p className="auth-modal__footer">
+          <button
+            type="button"
+            className="auth-modal__link auth-modal__switch"
+            onClick={() => { setStep("email"); clearStatus(); }}
+          >
+            <ArrowLeft size={13} aria-hidden="true" /> Change email
+          </button>
+        </p>
+      </form>
+    );
+  }
+
+  return (
+    <div className="auth-modal__form">
+      {notice && <div className="auth-modal__success" role="status">{notice}</div>}
+      <button type="button" className="auth-modal__submit" onClick={openLogin}>
+        Back to Login
+      </button>
+    </div>
   );
 }
 

@@ -1,109 +1,136 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { ArrowRight } from "lucide-react";
 import { authService } from "../../services/authService";
 import { useAuth } from "../../context/AuthContext";
 import { useAuthModal } from "../../context/useAuthModal";
-import { useNavigate } from "react-router-dom";
-import { useSuccessModal } from "./SuccessModal";
 import { Spinner } from "../common/Spinner";
-import { Field } from "./Field";
-import { Button } from "../common/Button";
-import { Alert } from "../../components/common/EmptyState";
+
+const OTP_LENGTH = 6;
+const RESEND_COOLDOWN_SECONDS = 60; // matches backend RESEND_COOLDOWN_SECONDS
 
 /**
- * Six-digit OTP verification form.
- *
- * Props:
- *   mode            - "registration" | "login" (which backend endpoint to call)
- *   email           - pre-filled email (for login mode)
- *   onSuccess       - called with (data) when OTP is verified and auth succeeds
- *   onSwitchToLogin - called when user wants to switch to password login
- *
- * The component manages its own countdown and resend state.
- * Renders 6 focused input boxes for the OTP code, a submit button,
- * and a resend link. The email is not displayed (it's provided via props
- * and comes from the register flow).
+ * Six-digit OTP verification form (registration or login mode).
+ * Uses 6 accessible digit boxes with auto-focus, paste support, keyboard
+ * navigation, a 60-second resend countdown and the backend's actual endpoints.
  */
 export function OtpVerificationForm({
   mode = "registration",
   email: initialEmail = "",
   onSuccess,
-  onSwitchToLogin,
 }) {
   const { login } = useAuth();
-  const { closeAuthModal } = useAuthModal();
-  const navigate = useNavigate();
-  const [isSuccessOpen, setSuccessOpen] = useState(false);
-  const [, openSuccess] = useSuccessModal();
+  const { openForcePasswordChange } = useAuthModal();
+  const inputsRef = useRef([]);
 
-  const [email, setEmail] = useState(initialEmail);
-  const [otp, setOtp] = useState("");
-  const [digits, setDigits] = useState(Array(6).fill(""));
-  const [focusIndex, setFocusIndex] = useState(0);
-  const [errors, setErrors] = useState({});
+  const [email] = useState(initialEmail);
+  const [digits, setDigits] = useState(Array(OTP_LENGTH).fill(""));
   const [serverError, setServerError] = useState("");
+  const [successMsg, setSuccessMsg] = useState("");
   const [loading, setLoading] = useState(false);
-  const [countdown, setCountdown] = useState(120); // 2 minutes = 120 seconds
-  const [timerId, setTimerId] = useState(null);
+  const [countdown, setCountdown] = useState(RESEND_COOLDOWN_SECONDS);
 
   const isLoginMode = mode === "login";
+  const otp = digits.join("");
 
-  const endpoint = isLoginMode
-    ? () => authService.verifyLoginOtp({ email, otp })
-    : () => authService.verifyEmail({ email, otp });
-  const requestEndpoint = () =>
-    isLoginMode
-      ? authService.requestLoginOtp({ email })
-      : authService.resendOtp({ email, purpose: "REGISTRATION" });
-
-  // Start countdown on mount
   useEffect(() => {
-    setCountdown(120);
-    const id = setInterval(() => {
-      setCountdown((c) => (c > 0 ? c - 1 : 0));
-    }, 1000);
-    setTimerId(id);
-    return () => clearInterval(id);
+    if (countdown <= 0) return undefined;
+    const id = setTimeout(() => setCountdown((c) => c - 1), 1000);
+    return () => clearTimeout(id);
+  }, [countdown]);
+
+  useEffect(() => {
+    // Focus the first empty box when the form mounts.
+    const firstEmpty = digits.findIndex((d) => !d);
+    inputsRef.current[firstEmpty === -1 ? 0 : firstEmpty]?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // OTP input as 6 separate digit boxes
-  const handleDigitChange = (index, value) => {
-    const next = [...digits];
-    next[index] = value;
-    setDigits(next);
-    setErrors({});
-    setServerError("");
+  const focusBox = useCallback((index) => {
+    const target = inputsRef.current[Math.max(0, Math.min(OTP_LENGTH - 1, index))];
+    target?.focus();
+    target?.select?.();
+  }, []);
 
-    if (value && index < 5) setFocusIndex(index + 1);
-    const combined = next.join("");
-    setOtp(combined);
+  const applyDigits = useCallback((startIndex, raw) => {
+    const clean = String(raw || "").replace(/\D/g, "");
+    if (!clean) return;
+    setDigits((prev) => {
+      const next = [...prev];
+      let pos = startIndex;
+      for (const ch of clean) {
+        if (pos >= OTP_LENGTH) break;
+        next[pos] = ch;
+        pos++;
+      }
+      return next;
+    });
+    setServerError("");
+    setSuccessMsg("");
+    focusBox(startIndex + clean.length);
+  }, [focusBox]);
+
+  const handleChange = (index, value) => {
+    const clean = value.replace(/\D/g, "");
+    if (!clean) {
+      setDigits((prev) => {
+        const next = [...prev];
+        next[index] = "";
+        return next;
+      });
+      return;
+    }
+    if (clean.length > 1) {
+      applyDigits(index, clean);
+      return;
+    }
+    setDigits((prev) => {
+      const next = [...prev];
+      next[index] = clean;
+      return next;
+    });
+    setServerError("");
+    setSuccessMsg("");
+    if (index < OTP_LENGTH - 1) focusBox(index + 1);
   };
 
   const handleKeyDown = (e, index) => {
     if (e.key === "Backspace") {
-      if (!digits[index] && index > 0) {
-        setFocusIndex(index - 1);
-        const next = [...digits];
-        next[index - 1] = "";
-        setDigits(next);
-        setOtp(next.join(""));
-      } else {
-        const next = [...digits];
-        next[index] = "";
-        setDigits(next);
-        setOtp(next.join(""));
+      e.preventDefault();
+      if (digits[index]) {
+        setDigits((prev) => {
+          const next = [...prev];
+          next[index] = "";
+          return next;
+        });
+        focusBox(index);
+      } else if (index > 0) {
+        setDigits((prev) => {
+          const next = [...prev];
+          next[index - 1] = "";
+          return next;
+        });
+        focusBox(index - 1);
       }
+      setServerError("");
+    } else if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      focusBox(index - 1);
+    } else if (e.key === "ArrowRight") {
+      e.preventDefault();
+      focusBox(index + 1);
     }
   };
 
   const handlePaste = (e) => {
     e.preventDefault();
-    const pasted = e.clipboardData.getData("text").replace(/\D/g, "").slice(0, 6);
-    const next = Array(6).fill("");
+    const pasted = e.clipboardData.getData("text").replace(/\D/g, "").slice(0, OTP_LENGTH);
+    if (!pasted) return;
+    const next = Array(OTP_LENGTH).fill("");
     for (let i = 0; i < pasted.length; i++) next[i] = pasted[i];
     setDigits(next);
-    setOtp(pasted);
-    setFocusIndex(Math.min(pasted.length, 5));
+    setServerError("");
+    setSuccessMsg("");
+    focusBox(Math.min(pasted.length, OTP_LENGTH - 1));
   };
 
   const canResend = countdown === 0;
@@ -112,13 +139,15 @@ export function OtpVerificationForm({
     if (loading || !canResend) return;
     setLoading(true);
     setServerError("");
+    setSuccessMsg("");
     try {
-      await requestEndpoint();
-      setCountdown(120);
-      const id = setInterval(() => {
-        setCountdown((c) => (c > 0 ? c - 1 : 0));
-      }, 1000);
-      setTimerId(id);
+      if (isLoginMode) {
+        await authService.requestLoginOtp({ email });
+      } else {
+        await authService.resendOtp({ email, purpose: "REGISTRATION" });
+      }
+      setCountdown(RESEND_COOLDOWN_SECONDS);
+      setSuccessMsg("A new 6-digit code was sent to your email.");
     } catch (err) {
       setServerError(err.message || "Failed to resend OTP. Please try again.");
     } finally {
@@ -129,123 +158,94 @@ export function OtpVerificationForm({
   const handleVerify = async (e) => {
     e.preventDefault();
     if (loading) return;
-    if (otp.length !== 6) {
-      setServerError("Please enter all 6 digits");
+    if (otp.length !== OTP_LENGTH) {
+      setServerError("Please enter all 6 digits.");
       return;
     }
     setLoading(true);
     setServerError("");
+    setSuccessMsg("");
     try {
-      const data = await endpoint();
+      const data = isLoginMode
+        ? await authService.verifyLoginOtp({ email, otp })
+        : await authService.verifyEmail({ email, otp });
       login(data); // persist token + user
+      setSuccessMsg("Verified successfully. Redirecting...");
       if (onSuccess) onSuccess(data);
-      openSuccess(
-        "Verified Successfully",
-        "Your account is now activated. Welcome to DuelCode!"
-      );
     } catch (err) {
-      // mustChangePassword accounts must rotate the password before any JWT
-      // is issued — even OTP login. Open the forced-change view instead.
-      if (isLoginMode && authService.isPasswordChangeRequired(err)) {
-        setServerError("");
+      if (isLoginMode && authService.isPasswordChangeRequired?.(err)) {
         openForcePasswordChange(email);
         return;
       }
-      const fieldErrors = err.fieldErrors || {};
-      if (Object.keys(fieldErrors).length) setErrors(fieldErrors);
       setServerError(err.message || "Invalid or expired OTP. Please try again.");
-      // Clear one digit on failure so user can re-enter
-      setDigits((prev) => prev.map((_, i) => (i === 5 ? "" : prev[i])));
-      setOtp(otp.slice(0, -1));
-      setFocusIndex(Math.max(0, otp.length - 1));
+      // Clear the last digit so the user can correct the code.
+      setDigits((prev) => {
+        const next = [...prev];
+        next[OTP_LENGTH - 1] = "";
+        return next;
+      });
+      focusBox(OTP_LENGTH - 1);
     } finally {
       setLoading(false);
     }
   };
 
-  // When success modal is closed, navigate to dashboard
-  useEffect(() => {
-    if (!isSuccessOpen) {
-      navigate("/dashboard", { replace: true });
-    }
-  }, [isSuccessOpen]);
-
   return (
-    <form className="otp-verification-form" onSubmit={handleVerify} noValidate>
+    <form className="auth-modal__form otp-verification-form" onSubmit={handleVerify} noValidate>
       {serverError && (
-        <div className="otp-verification-error" role="alert">{serverError}</div>
+        <div className="auth-modal__error" role="alert">{serverError}</div>
+      )}
+      {successMsg && (
+        <div className="auth-modal__success" role="status">{successMsg}</div>
       )}
 
-      <div className="otp-verification-container">
-        {/* Countdown resend link */}
-        {isLoginMode ? null : (
-          <div className="otp-verification-resend">
-            <button
-              type="button"
-              className="otp-verification-resend-btn"
-              disabled={loading || !canResend}
-              onClick={handleResend}
-            >
-              {loading ? (
-                <Spinner size="sm" />
-              ) : canResend ? (
-                "Resend code"
-              ) : (
-                <span>Resend in {countdown}s</span>
-              )}
-            </button>
-          </div>
-        )}
-
-        {/* Six OTP digit boxes - no email displayed */}
-        <div className="otp-verification-boxes">
-          <label className="otp-verification-label">Verification code</label>
-          <p className="otp-verification-hint">
-            A 6-digit code was sent to your email.
-          </p>
-          <div className="otp-verification-inputs">
-            {digits.map((digit, i) => (
-              <input
-                key={i}
-                type="text"
-                maxlength={1}
-                value={digit}
-                onChange={(e) => handleDigitChange(i, e.target.value)}
-                onKeyDown={(e) => handleKeyDown(e, i)}
-                onPaste={handlePaste}
-                autoFocus={i === focusIndex}
-                autoComplete="one-time-code"
-                inputMode="numeric"
-                pattern="[0-9]*"
-                className={`otp-verification-input${
-                  i === focusIndex ? " otp-verification-input--focus" : ""
-                }${
-                  errors.otp ? " otp-verification-input--error" : ""
-                }`}
-                aria-label={`Digit ${i + 1}`}
-              />
-            ))}
-          </div>
+      <div className="auth-modal__otp">
+        <p className="auth-modal__otp-hint">
+          A 6-digit code was sent to <strong>{email || "your email"}</strong>. It expires in 5 minutes.
+        </p>
+        <div className="auth-modal__otp-inputs" onPaste={handlePaste}>
+          {digits.map((digit, i) => (
+            <input
+              key={i}
+              ref={(el) => { inputsRef.current[i] = el; }}
+              type="text"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              autoComplete={i === 0 ? "one-time-code" : "off"}
+              maxLength={1}
+              value={digit}
+              onChange={(e) => handleChange(i, e.target.value)}
+              onKeyDown={(e) => handleKeyDown(e, i)}
+              onFocus={(e) => e.target.select()}
+              className={`auth-modal__otp-input${serverError ? " auth-modal__otp-input--error" : ""}`}
+              aria-label={`Digit ${i + 1} of ${OTP_LENGTH}`}
+              aria-invalid={serverError ? true : undefined}
+            />
+          ))}
         </div>
-
-        {errors.otp && (
-          <p className="otp-verification-field-error" id="auth-otp-error">
-            {errors.otp}
-          </p>
-        )}
+        <div className="auth-modal__otp-actions">
+          <button
+            type="button"
+            className="auth-modal__link auth-modal__resend"
+            disabled={loading || !canResend}
+            onClick={handleResend}
+          >
+            {canResend ? "Resend code" : `Resend code in ${countdown}s`}
+          </button>
+        </div>
       </div>
 
-      <div className="otp-verification-actions">
-        <button
-          type="submit"
-          className="otp-verification-submit"
-          disabled={loading || otp.length !== 6}
-          aria-busy={loading}
-        >
-          {loading ? <Spinner size="sm" /> : <ArrowRight size={17} aria-hidden="true" />}
-          {isLoginMode ? "Log In" : "Verify & Create Account"}
-        </button>
-      </div>
+      <button
+        type="submit"
+        className="auth-modal__submit"
+        disabled={loading || otp.length !== OTP_LENGTH}
+        aria-busy={loading}
+      >
+        {loading ? <Spinner size="sm" /> : <ArrowRight size={17} aria-hidden="true" />}
+        {isLoginMode ? "Log In" : "Verify & Create Account"}
+      </button>
     </form>
   );
 }
+
+export default OtpVerificationForm;

@@ -3,24 +3,33 @@ import { ArrowRight } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { authService } from "../../services/authService";
 import { API_BASE } from "../../services/api";
-import { useAuth } from "../../context/AuthContext";
 import { useAuthModal } from "../../context/useAuthModal";
 import { Spinner } from "../common/Spinner";
 import { Field } from "./Field";
 import { PasswordInput } from "./PasswordInput";
 import { GoogleIcon } from "./GoogleIcon";
 
+const EMPTY = { fullName: "", username: "", email: "", password: "", confirmPassword: "" };
+
+function passwordStrength(pw) {
+  if (!pw) return { score: 0, label: "Enter a password" };
+  let score = 0;
+  if (pw.length >= 6) score++;
+  if (pw.length >= 10) score++;
+  if (/[a-z]/.test(pw) && /[A-Z]/.test(pw)) score++;
+  if (/\d/.test(pw) && /[^A-Za-z0-9]/.test(pw)) score++;
+  score = Math.min(4, score);
+  const labels = ["Too weak", "Weak", "Fair", "Good", "Strong"];
+  return { score, label: labels[score] };
+}
+
 /**
  * Registration form rendered inside the shared AuthModal.
- *
- * Registration now creates an unverified account and sends an OTP. On success,
- * navigates to the OTP verification page (/auth/otp-verify?mode=registration&email=...)
- * where the user enters the 6-digit code to activate the account.
+ * Registration creates an unverified account and sends an OTP. On success,
+ * navigates to /auth/otp-verify?mode=registration&email=...
  */
-const EMPTY = { fullName: "", email: "", password: "", confirmPassword: "" };
-
 export function RegisterForm() {
-  const { openLogin, closeAuthModal } = useAuthModal();
+  const { openLogin } = useAuthModal();
   const navigate = useNavigate();
 
   const [form, setForm] = useState(EMPTY);
@@ -38,6 +47,9 @@ export function RegisterForm() {
     const e = {};
     if (!form.fullName.trim()) e.fullName = "Full name is required";
     else if (form.fullName.length > 200) e.fullName = "Full name must not exceed 200 characters";
+    if (form.username.trim() && (form.username.trim().length < 3 || form.username.trim().length > 100)) {
+      e.username = "Username must be between 3 and 100 characters";
+    }
     if (!form.email.trim()) e.email = "Email is required";
     else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) e.email = "Enter a valid email";
     if (!form.password) e.password = "Password is required";
@@ -56,13 +68,14 @@ export function RegisterForm() {
     setLoading(true);
     setServerError("");
     try {
-      // Backend creates an unverified account and sends an OTP; no JWT yet.
-      await authService.register({
+      const payload = {
         fullName: form.fullName.trim(),
         email: form.email.trim(),
         password: form.password,
         confirmPassword: form.confirmPassword,
-      });
+      };
+      if (form.username.trim()) payload.username = form.username.trim();
+      await authService.register(payload);
       navigate(`/auth/otp-verify?mode=registration&email=${encodeURIComponent(form.email.trim().toLowerCase())}`, {
         replace: true,
       });
@@ -77,6 +90,7 @@ export function RegisterForm() {
     }
   };
 
+  const strength = passwordStrength(form.password);
   const googleHref = `${API_BASE}/oauth2/authorization/google`;
 
   return (
@@ -97,6 +111,18 @@ export function RegisterForm() {
         required
         autoFocus
         maxLength={200}
+      />
+
+      <Field
+        id="auth-register-username"
+        name="username"
+        label="Username (optional)"
+        autoComplete="username"
+        placeholder="jane_doe"
+        value={form.username}
+        onChange={handleChange}
+        error={errors.username}
+        maxLength={100}
       />
 
       <Field
@@ -124,6 +150,20 @@ export function RegisterForm() {
         required
       />
 
+      {form.password && (
+        <div className="auth-strength" aria-live="polite">
+          <div className="auth-strength__bars" aria-hidden="true">
+            {[1, 2, 3, 4].map((n) => (
+              <span
+                key={n}
+                className={`auth-strength__bar${n <= strength.score ? ` auth-strength__bar--${strength.score}` : ""}`}
+              />
+            ))}
+          </div>
+          <span className="auth-strength__label">Password strength: {strength.label}</span>
+        </div>
+      )}
+
       <PasswordInput
         id="auth-register-confirmPassword"
         name="confirmPassword"
@@ -142,7 +182,7 @@ export function RegisterForm() {
       </button>
 
       <div className="auth-modal__divider" aria-hidden="true">
-        <span>or</span>
+        <span>or continue with</span>
       </div>
 
       <button type="button" className="auth-modal__oauth" onClick={() => { window.location.href = googleHref; }}>

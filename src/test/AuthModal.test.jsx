@@ -3,11 +3,13 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 
-const { mockLogin, mockAuthLogin, mockAuthRegister, mockForceChange } = vi.hoisted(() => ({
+const { mockLogin, mockAuthLogin, mockAuthRegister, mockForceChange, mockForgot, mockReset } = vi.hoisted(() => ({
   mockLogin: vi.fn(),
   mockAuthLogin: vi.fn(),
   mockAuthRegister: vi.fn(),
   mockForceChange: vi.fn(),
+  mockForgot: vi.fn(),
+  mockReset: vi.fn(),
 }));
 
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ login: mockLogin, user: null }) }));
@@ -16,12 +18,18 @@ vi.mock('../services/authService', () => ({
     login: mockAuthLogin,
     register: mockAuthRegister,
     changePasswordOnFirstLogin: mockForceChange,
+    forgotPassword: mockForgot,
+    resetPassword: mockReset,
     // mirrors the real helper in authService.js
     isPasswordChangeRequired: (err) =>
       err?.status === 401 && /must change your password/i.test(err?.message || ''),
   },
 }));
-vi.mock('../services/api', () => ({ API_BASE: 'http://localhost:8080' }));
+vi.mock('../services/api', () => ({
+  API_BASE: 'http://localhost:8080',
+  getRemember: () => true,
+  setRemember: vi.fn(),
+}));
 
 import { AuthModalProvider } from '../context/AuthModalContext';
 import { useAuthModal } from '../context/useAuthModal';
@@ -124,16 +132,27 @@ describe('AuthModal', () => {
     expect(screen.getByRole('heading', { name: 'Welcome Back' })).toBeInTheDocument();
   });
 
-  it('Forgot Password never claims an email was sent', async () => {
+  it('Forgot Password calls the real API and moves to OTP + new password step', async () => {
     const user = userEvent.setup();
+    mockForgot.mockResolvedValueOnce(null);
+    mockReset.mockResolvedValueOnce(null);
     renderModal();
     await openLogin(user);
     await user.click(screen.getByRole('button', { name: 'Forgot password' }));
     await user.type(screen.getByLabelText('Email address'), 'jane@example.com');
     await user.click(screen.getByRole('button', { name: 'Send Reset Link' }));
-    const alert = await screen.findByRole('alert');
-    expect(alert.textContent).not.toMatch(/email has been sent|sent you|check your inbox/i);
-    expect(alert.textContent).toMatch(/no reset email was sent|not available/i);
+    await waitFor(() => expect(mockForgot).toHaveBeenCalledWith({ email: 'jane@example.com' }));
+    expect(await screen.findByLabelText('Reset code')).toBeInTheDocument();
+    expect(screen.getByLabelText('New password')).toBeInTheDocument();
+    expect(screen.getByLabelText('Confirm new password')).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Reset code'), '123456');
+    await user.type(screen.getByLabelText('New password'), 'newpass123');
+    await user.type(screen.getByLabelText('Confirm new password'), 'newpass123');
+    await user.click(screen.getByRole('button', { name: 'Reset Password' }));
+    await waitFor(() => expect(mockReset).toHaveBeenCalledWith({
+      email: 'jane@example.com', otp: '123456', newPassword: 'newpass123', confirmNewPassword: 'newpass123',
+    }));
+    expect((await screen.findByRole('status')).textContent).toMatch(/password was reset/i);
   });
 
   it('closes with the X button', async () => {
