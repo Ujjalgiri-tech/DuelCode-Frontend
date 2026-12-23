@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { createBrowserRouter, RouterProvider, Navigate, Outlet } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useAuthModal } from "../context/useAuthModal";
@@ -6,6 +6,10 @@ import { AuthModal } from "../components/auth/AuthModal";
 import LevelsPage from "../pages/Levels/LevelsPage";
 import LevelDetailPage from "../pages/LevelDetail/LevelDetailPage";
 import LandingPage from "../pages/Landing/Landing";
+import { Loading } from "../components/common/Spinner";
+
+const LevelOnePage = lazy(() => import("../pages/LevelOne/LevelOnePage"));
+const ChallengeArenaPage = lazy(() => import("../pages/Challenge/ChallengeArena"));
 import OAuthCallbackPage from "../pages/Auth/OAuthCallback";
 import EmailOtpLoginPage from "../pages/Auth/EmailOtpLogin";
 import OtpVerificationPage from "../pages/Auth/OtpVerification";
@@ -95,6 +99,22 @@ const router = createBrowserRouter([
     element: <RootLayout />,
     children: [
       { path: "/", element: <LandingPage /> },
+      {
+        path: "/level-1",
+        element: (
+          <Suspense fallback={<Loading message="Loading Level 1..." className="min-h-screen" />}>
+            <LevelOnePage />
+          </Suspense>
+        ),
+      },
+      {
+        path: "/challenge",
+        element: (
+          <Suspense fallback={<Loading message="Loading Challenge Arena..." className="min-h-screen" />}>
+            <ChallengeArenaPage />
+          </Suspense>
+        ),
+      },
       { path: "/login", element: <LegacyAuthRoute mode="login" /> },
       { path: "/register", element: <LegacyAuthRoute mode="register" /> },
       { path: "/auth/callback", element: <OAuthCallbackPage /> },

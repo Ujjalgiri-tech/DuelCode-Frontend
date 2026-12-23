@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef } from "react";
-import { Logo } from "../common/Logo";
+import { BrandLink } from "../common/BrandLink";
 import { Icon } from "../common/Icon";
 import { useAuthModal } from "../../context/useAuthModal";
 import { AUTH_MODAL_MODES } from "../../context/authModalConstants";
@@ -155,9 +155,7 @@ export function AuthModal() {
         </button>
 
         <header className="auth-modal__header">
-          <div className="auth-modal__logo">
-            <Logo />
-          </div>
+          <BrandLink className="auth-modal__logo" onClick={closeAuthModal} />
           <span className="auth-modal__eyebrow">DuelCode Arena</span>
           <h2 className="auth-modal__title" id={titleId}>
             {copy.title}

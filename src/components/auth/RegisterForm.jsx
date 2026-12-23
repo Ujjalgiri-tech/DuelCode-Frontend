@@ -7,21 +7,18 @@ import { useAuthModal } from "../../context/useAuthModal";
 import { Spinner } from "../common/Spinner";
 import { Field } from "./Field";
 import { PasswordInput } from "./PasswordInput";
+import { PasswordRequirements } from "./PasswordRequirements";
 import { GoogleIcon } from "./GoogleIcon";
+import { isPasswordValid, PASSWORD_MESSAGE } from "../../utils/passwordPolicy";
+import {
+  isValidUsername,
+  USERNAME_MESSAGE,
+  isValidFullName,
+  FULL_NAME_MESSAGE,
+  isValidEmail,
+} from "../../utils/validation";
 
 const EMPTY = { fullName: "", username: "", email: "", password: "", confirmPassword: "" };
-
-function passwordStrength(pw) {
-  if (!pw) return { score: 0, label: "Enter a password" };
-  let score = 0;
-  if (pw.length >= 6) score++;
-  if (pw.length >= 10) score++;
-  if (/[a-z]/.test(pw) && /[A-Z]/.test(pw)) score++;
-  if (/\d/.test(pw) && /[^A-Za-z0-9]/.test(pw)) score++;
-  score = Math.min(4, score);
-  const labels = ["Too weak", "Weak", "Fair", "Good", "Strong"];
-  return { score, label: labels[score] };
-}
 
 /**
  * Registration form rendered inside the shared AuthModal.
@@ -29,7 +26,7 @@ function passwordStrength(pw) {
  * navigates to /auth/otp-verify?mode=registration&email=...
  */
 export function RegisterForm() {
-  const { openLogin } = useAuthModal();
+  const { openLogin, closeAuthModal } = useAuthModal();
   const navigate = useNavigate();
 
   const [form, setForm] = useState(EMPTY);
@@ -45,18 +42,23 @@ export function RegisterForm() {
 
   const validate = () => {
     const e = {};
-    if (!form.fullName.trim()) e.fullName = "Full name is required";
-    else if (form.fullName.length > 200) e.fullName = "Full name must not exceed 200 characters";
-    if (form.username.trim() && (form.username.trim().length < 3 || form.username.trim().length > 100)) {
-      e.username = "Username must be between 3 and 100 characters";
-    }
-    if (!form.email.trim()) e.email = "Email is required";
-    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) e.email = "Enter a valid email";
+    const fullName = form.fullName.trim();
+    if (!fullName) e.fullName = "Full name is required";
+    else if (!isValidFullName(fullName)) e.fullName = FULL_NAME_MESSAGE;
+
+    const username = form.username.trim();
+    if (username && !isValidUsername(username)) e.username = USERNAME_MESSAGE;
+
+    const email = form.email.trim();
+    if (!email) e.email = "Email is required";
+    else if (!isValidEmail(email)) e.email = "Enter a valid email";
+
     if (!form.password) e.password = "Password is required";
-    else if (form.password.length < 6) e.password = "Password must be between 6 and 100 characters";
-    else if (form.password.length > 100) e.password = "Password must be between 6 and 100 characters";
+    else if (!isPasswordValid(form.password)) e.password = PASSWORD_MESSAGE;
+
     if (!form.confirmPassword) e.confirmPassword = "Please confirm your password";
     else if (form.password !== form.confirmPassword) e.confirmPassword = "Passwords do not match";
+
     setErrors(e);
     return Object.keys(e).length === 0;
   };
@@ -70,12 +72,14 @@ export function RegisterForm() {
     try {
       const payload = {
         fullName: form.fullName.trim(),
-        email: form.email.trim(),
+        email: form.email.trim().toLowerCase(),
         password: form.password,
         confirmPassword: form.confirmPassword,
       };
       if (form.username.trim()) payload.username = form.username.trim();
       await authService.register(payload);
+      // Close the modal before showing the standalone OTP page so it does not cover the form.
+      closeAuthModal?.();
       navigate(`/auth/otp-verify?mode=registration&email=${encodeURIComponent(form.email.trim().toLowerCase())}`, {
         replace: true,
       });
@@ -90,7 +94,6 @@ export function RegisterForm() {
     }
   };
 
-  const strength = passwordStrength(form.password);
   const googleHref = `${API_BASE}/oauth2/authorization/google`;
 
   return (
@@ -118,11 +121,11 @@ export function RegisterForm() {
         name="username"
         label="Username (optional)"
         autoComplete="username"
-        placeholder="jane_doe"
+        placeholder="Letters only, max 10"
         value={form.username}
         onChange={handleChange}
         error={errors.username}
-        maxLength={100}
+        maxLength={10}
       />
 
       <Field
@@ -143,26 +146,14 @@ export function RegisterForm() {
         name="password"
         label="Password"
         autoComplete="new-password"
-        placeholder="At least 6 characters"
+        placeholder="8–14 chars, upper, lower, number, symbol"
         value={form.password}
         onChange={handleChange}
         error={errors.password}
+        maxLength={14}
         required
       />
-
-      {form.password && (
-        <div className="auth-strength" aria-live="polite">
-          <div className="auth-strength__bars" aria-hidden="true">
-            {[1, 2, 3, 4].map((n) => (
-              <span
-                key={n}
-                className={`auth-strength__bar${n <= strength.score ? ` auth-strength__bar--${strength.score}` : ""}`}
-              />
-            ))}
-          </div>
-          <span className="auth-strength__label">Password strength: {strength.label}</span>
-        </div>
-      )}
+      <PasswordRequirements password={form.password} id="auth-register-password-requirements" />
 
       <PasswordInput
         id="auth-register-confirmPassword"
@@ -173,6 +164,7 @@ export function RegisterForm() {
         value={form.confirmPassword}
         onChange={handleChange}
         error={errors.confirmPassword}
+        maxLength={14}
         required
       />
 

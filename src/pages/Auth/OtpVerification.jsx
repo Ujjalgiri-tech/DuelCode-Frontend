@@ -3,8 +3,10 @@ import { useSearchParams, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { useAuthModal } from "../../context/useAuthModal";
 import { OtpVerificationForm } from "../../components/auth/OtpVerificationForm";
-import { Logo } from "../../components/common/Logo";
+import { BrandLink } from "../../components/common/BrandLink";
 import { Icon } from "../../components/common/Icon";
+import { getGuestReturnRoute } from "../../services/guestDraft";
+import { ThemeToggle } from "../../components/common/ThemeToggle";
 
 /**
  * Standalone OTP verification page for registration and OTP login.
@@ -14,31 +16,38 @@ export default function OtpVerificationPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const { isAuthenticated, user } = useAuth();
-  const { closeAuthModal, openLogin } = useAuthModal();
+  const { closeAuthModal, openLogin, openRegister } = useAuthModal();
 
   const mode = params.get("mode") || "registration";
   const email = params.get("email") || "";
   const isLoginMode = mode === "login";
 
+  const destinationFor = (data) => {
+    const guestReturn = getGuestReturnRoute();
+    if (guestReturn) return guestReturn;
+    const roles = Array.isArray(data?.user?.roles) ? data.user.roles : [];
+    return roles.includes("ROLE_ADMIN") ? "/admin" : "/dashboard";
+  };
+
   useEffect(() => {
     if (!isAuthenticated) return;
     closeAuthModal();
-    const roles = Array.isArray(user?.roles) ? user.roles : [];
-    navigate(roles.includes("ROLE_ADMIN") ? "/admin" : "/dashboard", { replace: true });
+    navigate(destinationFor({ user }), { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAuthenticated, user, closeAuthModal, navigate]);
 
   const onSuccess = (data) => {
     closeAuthModal();
-    const roles = Array.isArray(data?.user?.roles) ? data.user.roles : [];
-    navigate(roles.includes("ROLE_ADMIN") ? "/admin" : "/dashboard", { replace: true });
+    navigate(destinationFor(data), { replace: true });
   };
 
   return (
     <div className="auth-page">
+      <div className="auth-page__theme">
+        <ThemeToggle />
+      </div>
       <div className="auth-page__card">
-        <div className="auth-page__brand">
-          <Logo />
-        </div>
+        <BrandLink className="auth-page__brand" />
         <span className="auth-modal__eyebrow">{isLoginMode ? "Passwordless sign in" : "Account activation"}</span>
         <h1 className="auth-page__title">
           {isLoginMode ? "Verify your identity" : "Verify your email"}
@@ -49,7 +58,17 @@ export default function OtpVerificationPage() {
             : "Enter the 6-digit code sent to your email to complete registration."}
         </p>
 
-        <OtpVerificationForm mode={mode} email={email} onSuccess={onSuccess} />
+        <OtpVerificationForm
+          mode={mode}
+          email={email}
+          onSuccess={onSuccess}
+          onChangeEmail={() => {
+            closeAuthModal();
+            navigate("/", { replace: true });
+            if (isLoginMode) openLogin();
+            else if (typeof openRegister === "function") openRegister();
+          }}
+        />
 
         <p className="auth-page__footer">
           {isLoginMode ? "Prefer password login?" : "Already have an account?"}{" "}

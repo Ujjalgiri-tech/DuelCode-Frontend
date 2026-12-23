@@ -5,6 +5,8 @@ import { authService } from "../../services/authService";
 import { Spinner } from "../common/Spinner";
 import { Field } from "./Field";
 import { PasswordInput } from "./PasswordInput";
+import { PasswordRequirements } from "./PasswordRequirements";
+import { isPasswordValid, PASSWORD_MESSAGE } from "../../utils/passwordPolicy";
 
 const RESEND_COOLDOWN_SECONDS = 60;
 
@@ -84,7 +86,7 @@ export function ForgotPasswordForm() {
     const errs = {};
     if (!/^\d{6}$/.test(otp.trim())) errs.otp = "Enter the 6-digit reset code";
     if (!newPassword) errs.newPassword = "New password is required";
-    else if (newPassword.length < 6 || newPassword.length > 100) errs.newPassword = "Password must be between 6 and 100 characters";
+    else if (!isPasswordValid(newPassword)) errs.newPassword = PASSWORD_MESSAGE;
     if (!confirmNewPassword) errs.confirmNewPassword = "Please confirm your new password";
     else if (newPassword !== confirmNewPassword) errs.confirmNewPassword = "Passwords do not match";
     setErrors(errs);
@@ -169,12 +171,14 @@ export function ForgotPasswordForm() {
           name="newPassword"
           label="New password"
           autoComplete="new-password"
-          placeholder="At least 6 characters"
+          placeholder="8–14 chars, upper, lower, number, symbol"
           value={newPassword}
           onChange={(e) => { setNewPassword(e.target.value); clearStatus(); }}
           error={errors.newPassword}
+          maxLength={14}
           required
         />
+        <PasswordRequirements password={newPassword} id="auth-reset-password-requirements" />
 
         <PasswordInput
           id="auth-reset-confirm-password"

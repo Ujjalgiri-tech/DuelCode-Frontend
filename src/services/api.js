@@ -93,6 +93,11 @@ http.interceptors.request.use((config) => {
     config.headers = config.headers || {};
     config.headers.Authorization = `Bearer ${token}`;
   }
+  // Let the browser set the multipart boundary for FormData uploads.
+  if (typeof FormData !== "undefined" && config.data instanceof FormData && config.headers) {
+    if (typeof config.headers.delete === "function") config.headers.delete("Content-Type");
+    else delete config.headers["Content-Type"];
+  }
   return config;
 });
 
@@ -193,6 +198,9 @@ export const api = {
   post(path, body, params) {
     return request({ method: "POST", url: path, data: body ?? {}, params: cleanParams(params) });
   },
+  postForm(path, formData, onUploadProgress) {
+    return request({ method: "POST", url: path, data: formData, onUploadProgress });
+  },
   put(path, body, params) {
     return request({ method: "PUT", url: path, data: body ?? {}, params: cleanParams(params) });
   },
@@ -208,6 +216,13 @@ export const api = {
  * Unwrap ApiResponse.data. Returns null when `data` is null/absent.
  * Works with raw payloads too (returns `res` when no `data` key exists).
  */
+/** Resolve a backend-relative media path (for example /uploads/profile-images/x.png). */
+export function mediaUrl(path) {
+  if (!path) return "";
+  if (/^(https?:|data:|blob:)/i.test(path)) return path;
+  return `${API_BASE}${path.startsWith("/") ? path : `/${path}`}`;
+}
+
 export function unwrap(res) {
   if (res == null) return null;
   if (typeof res === "object" && "data" in res) return res.data ?? null;

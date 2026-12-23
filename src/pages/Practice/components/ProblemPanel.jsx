@@ -54,7 +54,7 @@ function parseLegacyExamples(raw) {
 }
 
 /** Left workspace panel with Description / Editorial / Solutions / Submissions / Hints. */
-export function ProblemPanel({ problem, testCases = [], problemId, historyKey = 0 }) {
+export function ProblemPanel({ problem, testCases = [], problemId, historyKey = 0, guestMode = false }) {
   const [tab, setTab] = useState("description");
 
   const examples = useMemo(() => {
@@ -69,7 +69,7 @@ export function ProblemPanel({ problem, testCases = [], problemId, historyKey = 
   return (
     <div className="flex h-full flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-sm">
       <div className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-border bg-raised px-2 py-1.5" role="tablist" aria-label="Problem workspace tabs">
-        {TABS.map((t) => (
+        {TABS.filter((t) => !(guestMode && t.key === "submissions")).map((t) => (
           <button
             key={t.key}
             type="button"
@@ -191,7 +191,11 @@ export function ProblemPanel({ problem, testCases = [], problemId, historyKey = 
               </li>
               {problem.memoryLimit != null && <li>The memory limit is {problem.memoryLimit} MB.</li>}
               <li>Use Run Code with the sample input first. Run does not judge hidden tests.</li>
-              <li>Use Submit Solution to judge all sample and hidden test cases on the server.</li>
+              <li>
+                {guestMode
+                  ? "Create a free account or sign in to submit. Your code and language are saved automatically."
+                  : "Use Submit Solution to judge all sample and hidden test cases on the server."}
+              </li>
               {problem.tags?.length ? <li>Related topics: {problem.tags.join(", ")}.</li> : null}
             </ul>
           </div>

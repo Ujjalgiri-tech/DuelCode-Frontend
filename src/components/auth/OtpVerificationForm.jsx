@@ -17,6 +17,7 @@ export function OtpVerificationForm({
   mode = "registration",
   email: initialEmail = "",
   onSuccess,
+  onChangeEmail,
 }) {
   const { login } = useAuth();
   const { openForcePasswordChange } = useAuthModal();
@@ -30,7 +31,9 @@ export function OtpVerificationForm({
   const [countdown, setCountdown] = useState(RESEND_COOLDOWN_SECONDS);
 
   const isLoginMode = mode === "login";
+  const isEmailChangeMode = mode === "email-change";
   const otp = digits.join("");
+  const maskedEmail = maskEmail(email);
 
   useEffect(() => {
     if (countdown <= 0) return undefined;
@@ -141,13 +144,17 @@ export function OtpVerificationForm({
     setServerError("");
     setSuccessMsg("");
     try {
-      if (isLoginMode) {
+      if (isEmailChangeMode) {
+        await authService.resendEmailChange({ newEmail: email });
+      } else if (isLoginMode) {
         await authService.requestLoginOtp({ email });
       } else {
         await authService.resendOtp({ email, purpose: "REGISTRATION" });
       }
       setCountdown(RESEND_COOLDOWN_SECONDS);
-      setSuccessMsg("A new 6-digit code was sent to your email.");
+      setSuccessMsg(isEmailChangeMode
+        ? "A new code was sent to your new email address."
+        : "A new 6-digit code was sent to your email.");
     } catch (err) {
       setServerError(err.message || "Failed to resend OTP. Please try again.");
     } finally {
@@ -166,11 +173,16 @@ export function OtpVerificationForm({
     setServerError("");
     setSuccessMsg("");
     try {
-      const data = isLoginMode
-        ? await authService.verifyLoginOtp({ email, otp })
-        : await authService.verifyEmail({ email, otp });
+      let data;
+      if (isEmailChangeMode) {
+        data = await authService.verifyEmailChange({ newEmail: email, otp });
+      } else if (isLoginMode) {
+        data = await authService.verifyLoginOtp({ email, otp });
+      } else {
+        data = await authService.verifyEmail({ email, otp });
+      }
       login(data); // persist token + user
-      setSuccessMsg("Verified successfully. Redirecting...");
+      setSuccessMsg(isEmailChangeMode ? "Email verified and updated." : "Verified successfully. Redirecting...");
       if (onSuccess) onSuccess(data);
     } catch (err) {
       if (isLoginMode && authService.isPasswordChangeRequired?.(err)) {
@@ -201,7 +213,7 @@ export function OtpVerificationForm({
 
       <div className="auth-modal__otp">
         <p className="auth-modal__otp-hint">
-          A 6-digit code was sent to <strong>{email || "your email"}</strong>. It expires in 5 minutes.
+          A 6-digit code was sent to <strong>{maskedEmail || "your email"}</strong>. It expires in 5 minutes.
         </p>
         <div className="auth-modal__otp-inputs" onPaste={handlePaste}>
           {digits.map((digit, i) => (
@@ -232,6 +244,16 @@ export function OtpVerificationForm({
           >
             {canResend ? "Resend code" : `Resend code in ${countdown}s`}
           </button>
+          {onChangeEmail && (
+            <button
+              type="button"
+              className="auth-modal__link"
+              disabled={loading}
+              onClick={onChangeEmail}
+            >
+              Change email
+            </button>
+          )}
         </div>
       </div>
 
@@ -242,10 +264,17 @@ export function OtpVerificationForm({
         aria-busy={loading}
       >
         {loading ? <Spinner size="sm" /> : <ArrowRight size={17} aria-hidden="true" />}
-        {isLoginMode ? "Log In" : "Verify & Create Account"}
+        {isEmailChangeMode ? "Verify new email" : isLoginMode ? "Log In" : "Verify & Create Account"}
       </button>
     </form>
   );
+}
+
+function maskEmail(email) {
+  if (!email || !email.includes("@")) return "";
+  const [local, domain] = email.split("@");
+  const visibleLocal = local.length <= 2 ? local.slice(0, 1) : local.slice(0, 2);
+  return `${visibleLocal}${local.length > 1 ? "***" : "*"}@${domain}`;
 }
 
 export default OtpVerificationForm;

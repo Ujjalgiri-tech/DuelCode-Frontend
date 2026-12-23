@@ -3,40 +3,23 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { submissionService } from "../../services/submissionService";
 import { questionService } from "../../services/questionService";
-import { userService } from "../../services/userService";
 import { unwrapPage } from "../../services/api";
 import { Card, CardHeader, CardTitle, CardContent } from "../../components/common/Card";
-import { Button } from "../../components/common/Button";
-import { Input } from "../../components/common/Input";
 import { Badge } from "../../components/common/Badge";
 import { Avatar } from "../../components/common/Avatar";
 import { Loading } from "../../components/common/Spinner";
 import { EmptyState } from "../../components/common/EmptyState";
-import { Alert } from "../../components/common/EmptyState";
 import { formatDateTime, formatDate } from "../../utils/helpers";
 import { VERDICT_LABEL, VERDICT_TONE, LANGUAGE_LABEL } from "../../utils/codeMeta";
-import { Save } from "lucide-react";
+import ProfileForm from "../../components/profile/ProfileForm";
+import EmailChangeSection from "../../components/profile/EmailChangeSection";
 
 export default function ProfilePage() {
-  const { user, refreshUser } = useAuth();
-  const [form, setForm] = useState({ username: "", fullName: "", profilePicture: "" });
-  const [saving, setSaving] = useState(false);
-  const [success, setSuccess] = useState("");
-  const [error, setError] = useState("");
+  const { user } = useAuth();
 
   const [subs, setSubs] = useState([]);
   const [problems, setProblems] = useState([]);
   const [loadingStats, setLoadingStats] = useState(true);
-
-  useEffect(() => {
-    if (user) {
-      setForm({
-        username: user.username || "",
-        fullName: user.fullName || "",
-        profilePicture: user.profilePicture || "",
-      });
-    }
-  }, [user]);
 
   useEffect(() => {
     let cancelled = false;
@@ -73,29 +56,13 @@ export default function ProfilePage() {
   const accountDetails = [
     ["Role", (user?.roles || []).join(", ") || user?.role || "-"],
     ["Account status", user?.accountStatus || "-"],
+    ["Email status", user?.emailVerified === false ? "Not verified" : "Verified"],
     ["Member since", user?.createdAt ? formatDate(user.createdAt) : "-"],
     ["Last updated", user?.updatedAt ? formatDateTime(user.updatedAt) : "-"],
   ];
 
-  async function saveProfile(e) {
-    e.preventDefault();
-    if (saving) return;
-    setSaving(true); setSuccess(""); setError("");
-    try {
-      // backend only allows username / fullName / profilePicture
-      const payload = {};
-      if (form.username.trim()) payload.username = form.username.trim();
-      payload.fullName = form.fullName;
-      payload.profilePicture = form.profilePicture;
-      await userService.updateProfile(payload);
-      await refreshUser();
-      setSuccess("Profile updated");
-    } catch (err) {
-      setError(err.message || "Could not update profile.");
-    } finally { setSaving(false); }
-  }
-
   if (!user) return <Loading message="Loading profile..." />;
+  const displayName = user.fullName || user.username || "Your account";
 
   return (
     <div className="space-y-6">
@@ -103,34 +70,30 @@ export default function ProfilePage() {
         <div>
           <span className="kicker">Account</span>
           <h1>Your profile</h1>
-          <p>Profile information, solved statistics, and recent submissions.</p>
+          <p>Manage your identity, profile photo, contact details, email, and see your progress.</p>
         </div>
       </div>
 
-      {success && <Alert type="success">{success}</Alert>}
-      {error && <Alert type="error">{error}</Alert>}
+      <Card>
+        <CardContent className="pt-5">
+          <ProfileForm />
+        </CardContent>
+      </Card>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        {/* Profile info + edit */}
         <div className="lg:col-span-4 space-y-4">
           <Card>
-            <CardContent className="pt-5 space-y-4">
-              <div className="flex items-center gap-4">
-                <Avatar src={form.profilePicture} name={form.fullName || form.username} size="lg" />
-                <div className="min-w-0">
-                  <h2 className="font-semibold text-text-h truncate">{user.fullName || user.username}</h2>
-                  <p className="text-xs text-sub truncate">@{user.username}</p>
-                  <p className="text-xs text-quiet truncate">{user.email}</p>
+            <CardContent className="pt-5 flex items-center gap-4">
+              <Avatar src={user.profilePicture} name={displayName} size="xl" />
+              <div className="min-w-0">
+                <h2 className="text-xl font-bold text-text-h truncate">{displayName}</h2>
+                <p className="text-sm text-sub truncate">@{user.username}</p>
+                <div className="mt-2">
+                  <Badge variant={user.emailVerified === false ? "rejected" : "accepted"}>
+                    {user.emailVerified === false ? "Not verified" : "Verified"}
+                  </Badge>
                 </div>
               </div>
-              <form onSubmit={saveProfile} className="space-y-3">
-                <Input label="Username" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} minLength={3} maxLength={100} />
-                <Input label="Full name" value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} maxLength={200} />
-                <Input label="Profile picture URL" value={form.profilePicture} onChange={(e) => setForm({ ...form, profilePicture: e.target.value })} placeholder="https://…" />
-                <Input label="Email" value={user.email || ""} disabled type="email" />
-                <Button type="submit" loading={saving} className="w-full"><Save size={16} /> Save profile</Button>
-              </form>
-              <p className="text-xs text-quiet">Email, roles, and account status can't be changed here.</p>
             </CardContent>
           </Card>
 
@@ -142,9 +105,10 @@ export default function ProfilePage() {
               ))}
             </CardContent>
           </Card>
+
+          <EmailChangeSection />
         </div>
 
-        {/* Stats + recent */}
         <div className="lg:col-span-8 space-y-4">
           <div className="stats" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))" }}>
             <article><span>✓</span><div><small>Problems solved</small><strong>{solvedIds.size}</strong><em>{problems.length ? `${Math.round((solvedIds.size / problems.length) * 100)}%` : ""}</em></div></article>
@@ -194,5 +158,3 @@ export default function ProfilePage() {
     </div>
   );
 }
-
-// end

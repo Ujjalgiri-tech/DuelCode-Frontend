@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { ArrowRight, ShieldCheck } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { authService } from "../../services/authService";
 import { API_BASE, setRemember, getRemember } from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
 import { useAuthModal } from "../../context/useAuthModal";
+import { getGuestReturnRoute } from "../../services/guestDraft";
 import { Spinner } from "../common/Spinner";
 import { Field } from "./Field";
 import { PasswordInput } from "./PasswordInput";
@@ -59,7 +60,8 @@ export function LoginForm() {
       login(res); // store token + current user through existing auth mechanism
       closeAuthModal();
       const roles = Array.isArray(res?.user?.roles) ? res.user.roles : [];
-      navigate(roles.includes("ROLE_ADMIN") ? "/admin" : "/dashboard", {
+      const guestReturn = getGuestReturnRoute();
+      navigate(guestReturn || (roles.includes("ROLE_ADMIN") ? "/admin" : "/dashboard"), {
         replace: true,
       });
     } catch (err) {
@@ -141,14 +143,6 @@ export function LoginForm() {
         onClick={() => { window.location.href = googleHref; }}
       >
         <GoogleIcon /> Continue with Google
-      </button>
-
-      <button
-        type="button"
-        className="auth-modal__oauth auth-modal__oauth--secondary"
-        onClick={() => navigate("/auth/otp-login", { replace: true })}
-      >
-        <ShieldCheck size={15} aria-hidden="true" /> Use email OTP
       </button>
 
       <p className="auth-modal__footer">

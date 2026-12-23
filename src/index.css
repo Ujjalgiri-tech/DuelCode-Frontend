@@ -91,6 +91,7 @@
   --surface: #ffffff;
   --raised: #ffffff;
   --muted: #eef2f8;
+  --editor: #f8fafc;
   --text: #101828;
   --text-h: #101828;
   --sub: #5f6b7e;
@@ -985,9 +986,10 @@ details p {
   background: var(--cyan-soft);
   border-radius: 8px;
 }
-.level div {
+.level .level-info {
   display: flex;
   flex-direction: column;
+  min-width: 0;
 }
 .level small {
   font-size: 8px;
@@ -995,6 +997,39 @@ details p {
 }
 .level strong {
   font-size: 10px;
+  margin-top: 2px;
+}
+
+/* ---------- account identity visibility ---------- */
+.topbar .profile {
+  height: auto;
+  min-height: 48px;
+  gap: 11px;
+  padding: 4px 6px;
+}
+.topbar .profile strong {
+  font-size: 14px;
+  font-weight: 700;
+  max-width: 170px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.topbar .profile small {
+  font-size: 11px;
+  color: var(--sub);
+}
+.sidebar .level {
+  gap: 12px;
+  padding: 12px;
+  text-decoration: none;
+}
+.sidebar .level small {
+  font-size: 10px;
+}
+.sidebar .level strong {
+  font-size: 13px;
+  font-weight: 700;
   margin-top: 2px;
 }
 .logout {
@@ -1067,10 +1102,11 @@ details p {
   font-size: 9px;
   font-weight: 700;
 }
-.profile div {
+.profile .profile-meta {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  min-width: 0;
 }
 .profile strong {
   font-size: 10px;
@@ -1084,6 +1120,37 @@ details p {
   color: var(--text);
   background: transparent;
   border: 0;
+}
+
+/* DuelCode brand link: every page returns to the landing hero. */
+.brand-link {
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+}
+.topbar-brand-mobile {
+  display: none;
+  align-items: center;
+}
+@media (max-width: 1024px) {
+  .topbar-brand-mobile {
+    display: inline-flex;
+  }
+  .topbar-brand-mobile .logo {
+    font-size: 16px;
+    gap: 7px;
+  }
+  .topbar-brand-mobile .logo > span {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+  }
+  .topbar-brand-mobile .logo strong {
+    display: none;
+  }
+  .topbar > div:first-child {
+    gap: 7px;
+  }
 }
 .page {
   max-width: 1580px;
@@ -2248,3 +2315,83 @@ details p {
 /* button sizes */
 .btn-sm { min-height: 32px; padding: 0 12px; font-size: 12px; gap: 6px; }
 .btn-lg { min-height: 48px; padding: 0 24px; font-size: 14px; }
+
+/* ---------- password requirement indicator ---------- */
+.password-rules {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.password-rules__hint {
+  margin: 0;
+  color: var(--sub);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+.password-rules__list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.password-rules__item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--quiet);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+.password-rules__item svg {
+  flex-shrink: 0;
+}
+.password-rules__item.is-satisfied {
+  color: var(--success);
+}
+[data-theme="light"] .password-rules__item.is-satisfied,
+.light .password-rules__item.is-satisfied {
+  color: #047857;
+}
+
+/* standalone auth page theme button */
+.auth-page {
+  position: relative;
+}
+.auth-page__theme {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  z-index: 5;
+}
+
+/* ---------- legacy editor surface light mode ---------- */
+[data-theme="light"] .editor,
+.light .editor {
+  background: var(--editor);
+}
+[data-theme="light"] .editor > header,
+[data-theme="light"] .editor > footer,
+[data-theme="light"] .output,
+.light .editor > header,
+.light .editor > footer,
+.light .output {
+  background: var(--surface);
+  border-color: var(--border);
+}
+[data-theme="light"] .editor > header label,
+[data-theme="light"] .editor select,
+[data-theme="light"] .editor > header button,
+[data-theme="light"] .editor > footer .secondary,
+.light .editor > header label,
+.light .editor select,
+.light .editor > header button,
+.light .editor > footer .secondary {
+  color: var(--text);
+}
+[data-theme="light"] .editor > footer .secondary,
+.light .editor > footer .secondary {
+  background: var(--surface);
+  border-color: var(--border);
+}

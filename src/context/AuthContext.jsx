@@ -95,3 +95,8 @@ export function useAuth() {
   if (!ctx) throw new Error("useAuth must be used within an AuthProvider");
   return ctx;
 }
+
+/** For reusable pages that can render outside the provider (for example unit tests). */
+export function useOptionalAuth() {
+  return useContext(AuthContext);
+}

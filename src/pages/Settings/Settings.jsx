@@ -10,6 +10,9 @@ import { Select } from "../../components/common/Input";
 import { Badge } from "../../components/common/Badge";
 import { Avatar } from "../../components/common/Avatar";
 import { Alert } from "../../components/common/EmptyState";
+import ProfileForm from "../../components/profile/ProfileForm";
+import EmailChangeSection from "../../components/profile/EmailChangeSection";
+import ChangePasswordSection from "../../components/profile/ChangePasswordSection";
 import { User, Moon, Sun, Code2, Bell, Shield, Save } from "lucide-react";
 
 // canonical languages supported by backend (C, CPP, JAVA, PYTHON, JAVASCRIPT)
@@ -65,7 +68,6 @@ export default function SettingsPage() {
         submissionNotifications: d.submissionNotifications ?? true,
         newsletter: d.newsletter ?? false,
       });
-      if (d.theme === "light" || d.theme === "dark") setTheme(d.theme);
     }).catch(() => {});
     return () => { cancelled = true; };
   }, [setTheme]);
@@ -115,25 +117,15 @@ export default function SettingsPage() {
         <div className="lg:col-span-9 space-y-4">
           {/* ---------- Profile ---------- */}
           {active === "profile" && (
-            <Card>
-              <CardHeader><CardTitle>Profile information</CardTitle></CardHeader>
-              <CardContent className="space-y-4">
-                <div className="flex items-center gap-4">
-                  <Avatar src={profile.profilePicture} name={profile.fullName || profile.username} size="lg" />
-                  <div className="flex-1">
-                    <label className="text-sm font-medium text-text-h block mb-1">Profile photo URL</label>
-                    <Input value={profile.profilePicture} onChange={(e) => setProfile({ ...profile, profilePicture: e.target.value })} placeholder="https://example.com/photo.jpg" />
-                  </div>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <Input label="Full name" value={profile.fullName} onChange={(e) => setProfile({ ...profile, fullName: e.target.value })} maxLength={200} />
-                  <Input label="Username" value={profile.username} onChange={(e) => setProfile({ ...profile, username: e.target.value })} minLength={3} maxLength={100} />
-                </div>
-                <Input label="Email" value={user?.email || ""} disabled type="email" />
-                <p className="text-xs text-quiet">Only username, full name, and profile picture can be changed. Email, roles, and status are read-only.</p>
-                <Button onClick={saveProfile} loading={loading}><Save size={16} /> Save profile</Button>
-              </CardContent>
-            </Card>
+            <div className="space-y-4">
+              <Card>
+                <CardHeader><CardTitle>Profile information</CardTitle></CardHeader>
+                <CardContent>
+                  <ProfileForm />
+                </CardContent>
+              </Card>
+              <EmailChangeSection />
+            </div>
           )}
 
           {/* ---------- Appearance ---------- */}
@@ -156,7 +148,7 @@ export default function SettingsPage() {
                     );
                   })}
                 </div>
-                <p className="text-xs text-quiet">DuelCode is designed dark-first; your choice persists locally and in preferences.</p>
+                <p className="text-xs text-quiet">Your theme choice is saved in this browser and applies to every page.</p>
               </CardContent>
             </Card>
           )}
@@ -204,7 +196,9 @@ export default function SettingsPage() {
             <Card>
               <CardHeader><CardTitle>Privacy &amp; security</CardTitle></CardHeader>
               <CardContent className="space-y-4">
-                <p className="text-sm text-sub">Your session uses a signed application token. No password reset, password change, or email change endpoints exist on this backend.</p>
+                <p className="text-sm text-sub">Your session uses a signed application token. Password reset uses a 6-digit email code. Email changes require verification of the new address.</p>
+                <ChangePasswordSection />
+                <EmailChangeSection />
                 <div className="border-t border-border pt-4 space-y-2">
                   <h3 className="text-sm font-semibold text-text-h">Account</h3>
                   <div className="flex items-center gap-2"><Badge variant="accepted">{user?.accountStatus || "ACTIVE"}</Badge></div>

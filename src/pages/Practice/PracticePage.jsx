@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, Link } from "react-router-dom";
+import { LockKeyhole, LogIn, UserPlus } from "lucide-react";
 import * as apiModule from "../../services/api";
 import { questionService } from "../../services/questionService";
 import { codeService } from "../../services/codeService";
 import { userService } from "../../services/userService";
+import * as AuthContextModule from "../../context/AuthContext";
+import * as AuthModalModule from "../../context/useAuthModal";
+import { clearGuestDraft, readGuestDraft, saveGuestDraft } from "../../services/guestDraft";
 import { Loading } from "../../components/common/Spinner";
 import { Button } from "../../components/common/Button";
 import { EmptyState } from "../../components/common/EmptyState";
@@ -24,6 +28,22 @@ function unwrapRes(res) {
     if (apiModule.unwrap) return apiModule.unwrap(res);
   } catch { /* fall through */ }
   return res && typeof res === "object" && "data" in res ? res.data ?? null : res;
+}
+
+function readOptionalAuth() {
+  try {
+    if (typeof AuthContextModule.useOptionalAuth === "function") return AuthContextModule.useOptionalAuth();
+    if (typeof AuthContextModule.useAuth === "function") return AuthContextModule.useAuth();
+  } catch { /* page can render outside the provider in unit tests */ }
+  return null;
+}
+
+function readOptionalAuthModal() {
+  try {
+    if (typeof AuthModalModule.useOptionalAuthModal === "function") return AuthModalModule.useOptionalAuthModal();
+    if (typeof AuthModalModule.useAuthModal === "function") return AuthModalModule.useAuthModal();
+  } catch { /* no modal provider in isolated renders */ }
+  return null;
 }
 
 function safeUser() {
@@ -57,9 +77,21 @@ function readSplit() {
  * DuelCode Practice workspace: resizable problem/editor split, Monaco editor,
  * language selector, auto-starting coding timer, Run/Submit, result tabs and
  * per-problem submission history. All execution happens on the backend.
+ *
+ * With `levelOne`, the same workspace becomes the public Level 1 preview:
+ * guests can read the problem and run code with sample input. Submit opens the
+ * auth flow, stores the draft in sessionStorage, and restores code/language
+ * after login, registration or OTP verification.
  */
-export default function PracticePage() {
+export default function PracticePage({ levelOne = false }) {
   const { id } = useParams();
+  const auth = readOptionalAuth();
+  const authModal = readOptionalAuthModal();
+  const authUser = auth?.user ?? safeUser();
+  const authLoading = auth?.loading ?? false;
+  const isAuthenticated = auth?.isAuthenticated;
+  const openLogin = authModal?.openLogin ?? (() => {});
+  const openRegister = authModal?.openRegister ?? (() => {});
 
   const [loading, setLoading] = useState(true);
   const [problem, setProblem] = useState(null);
@@ -77,15 +109,21 @@ export default function PracticePage() {
   const [historyKey, setHistoryKey] = useState(0);
   const [leftPct, setLeftPct] = useState(readSplit);
   const [bookmarked, setBookmarked] = useState(false);
+  const [restoredNotice, setRestoredNotice] = useState(false);
+  const [showAuthPrompt, setShowAuthPrompt] = useState(false);
   const [desktop, setDesktop] = useState(() => {
     if (typeof window === "undefined" || typeof window.matchMedia !== "function") return true;
     return window.matchMedia("(min-width: 1024px)").matches;
   });
 
-  const user = useMemo(() => safeUser(), []);
+  const authed = !!(isAuthenticated ?? authUser);
+  const user = authUser || null;
+  const guestWorkspace = levelOne && !authLoading && !authed;
+  const problemKey = id || (problem?.id != null ? String(problem.id) : "level-1");
   const userId = user?.id ?? user?.email ?? "anon";
   const containerRef = useRef(null);
-  const timer = useCodingTimer({ userId, problemId: id });
+  const restoredRef = useRef(false);
+  const timer = useCodingTimer({ userId, problemId: problemKey, syncEnabled: levelOne ? authed : true });
 
   const starterFor = useCallback(
     (key) => problem?.starterCode?.[key] ?? DEFAULT_STARTER[key] ?? "",
@@ -108,7 +146,28 @@ export default function PracticePage() {
   const loadProblem = useCallback(async () => {
     setLoading(true);
     setError(null);
+    restoredRef.current = false;
+    setRestoredNotice(false);
+    setShowAuthPrompt(false);
     try {
+      if (levelOne) {
+        const res = await questionService.levelOne();
+        const data = unwrapRes(res) || {};
+        const nextProblem = data.problem || null;
+        if (!nextProblem) throw new Error("Level 1 problem is not available yet.");
+        setProblem(nextProblem);
+        setResult(null);
+        setDrafts({});
+        setHistoryKey((k) => k + 1);
+        const samples = Array.isArray(data.sampleTestCases)
+          ? data.sampleTestCases.filter((tc) => tc.isSample !== false)
+          : [];
+        setSampleTestCases(samples);
+        if (samples.length > 0) {
+          setCustomInput(samples[0].input || "");
+        }
+        return;
+      }
       const pRes = await questionService.get(id);
       const data = unwrapRes(pRes);
       setProblem(data);
@@ -128,7 +187,7 @@ export default function PracticePage() {
     } finally {
       setLoading(false);
     }
-  }, [id]);
+  }, [id, levelOne]);
 
   useEffect(() => { loadProblem(); }, [loadProblem]);
 
@@ -159,11 +218,14 @@ export default function PracticePage() {
 
       let preferred = null;
       try { preferred = canonFromPref(localStorage.getItem(PREF_KEY)); } catch { /* ignore */ }
-      let prefs = null;
-      try { prefs = await userService.preferences(); } catch { /* optional */ }
-      if (!preferred) preferred = canonFromPref(prefs?.defaultLanguage);
-      if (prefs?.editorTheme) setEditorThemePref(prefs.editorTheme === "system" ? null : prefs.editorTheme);
-      if (prefs?.editorFontSize) setFontSizePref(Number(prefs.editorFontSize) || 14);
+      if (authed || !levelOne) {
+        try {
+          const prefs = await userService.preferences();
+          if (!preferred) preferred = canonFromPref(prefs?.defaultLanguage);
+          if (prefs?.editorTheme) setEditorThemePref(prefs.editorTheme === "system" ? null : prefs.editorTheme);
+          if (prefs?.editorFontSize) setFontSizePref(Number(prefs.editorFontSize) || 14);
+        } catch { /* optional preferences */ }
+      }
 
       if (list.length > 0) {
         setLanguageKey((prev) => {
@@ -176,7 +238,7 @@ export default function PracticePage() {
       setLanguages([]);
       setError((prev) => prev || "Could not load supported languages.");
     }
-  }, []);
+  }, [authed, levelOne]);
 
   useEffect(() => { loadLanguages(); }, [loadLanguages]);
 
@@ -189,8 +251,8 @@ export default function PracticePage() {
 
   // ---------- drafts ----------
   const draftKey = useCallback(
-    (key) => `duelcode_draft_${userId}_${id}_${key}`,
-    [userId, id]
+    (key) => `duelcode_draft_${userId}_${problemKey}_${key}`,
+    [userId, problemKey]
   );
 
   useEffect(() => {
@@ -202,6 +264,56 @@ export default function PracticePage() {
       return { ...d, [langKey]: stored !== null && stored !== undefined ? stored : starterFor(langKey) };
     });
   }, [problem, langKey, draftKey, starterFor]);
+
+  // Save the guest draft automatically while editing or changing language/input.
+  // Only problem, code, language, input, route and a timer snapshot are stored.
+  useEffect(() => {
+    if (!guestWorkspace || !problem) return;
+    const code = drafts[langKey];
+    if (code === undefined) return;
+    saveGuestDraft({
+      problemId: problem.id,
+      problemSlug: problem.slug || null,
+      language: langKey,
+      code,
+      customInput,
+      timer: {
+        startedAt: timer.state.startedAt,
+        firstEditAt: timer.state.firstEditAt,
+        accumulatedMs: Math.max(timer.state.accumulatedMs || 0, timer.elapsedMs || 0),
+        runCount: timer.runCount,
+        submitCount: timer.submitCount,
+        status: timer.status,
+      },
+    });
+    // Timer display ticks are intentionally not a dependency; state changes are.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    guestWorkspace, problem, langKey, drafts, customInput,
+    timer.started, timer.running, timer.runCount, timer.submitCount, timer.status,
+  ]);
+
+  // After login / registration / OTP: restore the preserved guest draft into
+  // the same Level 1 workspace. Official submit is now enabled.
+  useEffect(() => {
+    if (!levelOne || !authed || authLoading || !problem || restoredRef.current) return;
+    const draft = readGuestDraft();
+    if (!draft) return;
+    if (Number(draft.problemId) !== Number(problem.id)) return;
+    restoredRef.current = true;
+    const draftLang = String(draft.language || "").toUpperCase();
+    const supported = (problem.supportedLanguages || []).map((s) => String(s).toUpperCase());
+    const inProblem = !supported.length || supported.includes(draftLang);
+    const inList = !languages.length || languages.some((l) => String(l.canonicalKey || "").toUpperCase() === draftLang);
+    if (draftLang && inProblem && inList) setLanguageKey(draftLang);
+    const targetLang = draftLang || langKey;
+    setDrafts((prev) => ({ ...prev, [targetLang]: draft.code ?? "" }));
+    if (draft.customInput) setCustomInput(draft.customInput);
+    if (draft.timer) timer.restoreSnapshot(draft.timer);
+    setRestoredNotice(true);
+    setShowAuthPrompt(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [levelOne, authed, authLoading, problem, languages]);
 
   const onCodeChange = (value) => {
     setDrafts((d) => ({ ...d, [langKey]: value }));
@@ -221,36 +333,63 @@ export default function PracticePage() {
     if (!key) return;
     setLanguageKey(key);
     try { localStorage.setItem(PREF_KEY, key); } catch { /* ignore */ }
-    try { userService.updatePreferences({ defaultLanguage: key })?.catch?.(() => {}); } catch { /* optional */ }
+    if (authed || !levelOne) {
+      try { userService.updatePreferences({ defaultLanguage: key })?.catch?.(() => {}); } catch { /* optional */ }
+    }
   };
 
   const handlePrefsChange = (partial) => {
     if (partial.editorFontSize != null) setFontSizePref(partial.editorFontSize);
     if (partial.editorTheme != null) setEditorThemePref(partial.editorTheme === "system" ? null : partial.editorTheme);
-    try { userService.updatePreferences(partial)?.catch?.(() => {}); } catch { /* optional */ }
+    if (authed || !levelOne) {
+      try { userService.updatePreferences(partial)?.catch?.(() => {}); } catch { /* optional */ }
+    }
   };
 
   const toggleBookmark = () => {
     const current = readBookmarks().map(String);
-    const next = current.includes(String(id))
-      ? current.filter((x) => x !== String(id))
-      : [...current, String(id)];
+    const next = current.includes(String(problemKey))
+      ? current.filter((x) => x !== String(problemKey))
+      : [...current, String(problemKey)];
     try { localStorage.setItem(BOOKMARKS_KEY, JSON.stringify(next)); } catch { /* ignore */ }
-    setBookmarked(next.includes(String(id)));
+    setBookmarked(next.includes(String(problemKey)));
   };
 
   // ---------- run / submit ----------
+  const persistGuestDraft = () => {
+    if (!problem) return null;
+    return saveGuestDraft({
+      problemId: problem.id,
+      problemSlug: problem.slug || null,
+      language: langKey,
+      code: currentCode,
+      customInput,
+      timer: {
+        startedAt: timer.state.startedAt,
+        firstEditAt: timer.state.firstEditAt,
+        accumulatedMs: Math.max(timer.state.accumulatedMs || 0, timer.elapsedMs || 0),
+        runCount: timer.runCount,
+        submitCount: timer.submitCount,
+        status: timer.status,
+      },
+    });
+  };
+
   const handleRun = async () => {
     if (!problem || !langKey || busy || !String(currentCode || "").trim()) return;
+    if (guestWorkspace) persistGuestDraft();
     setRunLoading(true);
     setResult(null);
     timer.markRun();
     try {
-      const res = await codeService.run({
+      const payload = {
         sourceCode: currentCode,
         language: langKey,
         input: customInput,
-      });
+      };
+      const res = guestWorkspace
+        ? await codeService.guestRun(payload)
+        : await codeService.run(payload);
       setResult({ type: "run", data: unwrapRes(res) || {} });
     } catch (err) {
       setResult({ type: "run", error: err.message || "Run failed" });
@@ -261,6 +400,14 @@ export default function PracticePage() {
 
   const handleSubmit = async () => {
     if (!problem || !langKey || busy || !String(currentCode || "").trim()) return;
+    if (levelOne && !authed) {
+      persistGuestDraft();
+      setResult(null);
+      setShowAuthPrompt(true);
+      try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch { /* ignore */ }
+      openLogin();
+      return;
+    }
     setSubmitLoading(true);
     setResult(null);
     try {
@@ -273,6 +420,10 @@ export default function PracticePage() {
       timer.markSubmit(data.verdict === "ACCEPTED");
       setResult({ type: "submit", data });
       setHistoryKey((k) => k + 1);
+      if (levelOne && data.verdict === "ACCEPTED") {
+        clearGuestDraft();
+        setRestoredNotice(false);
+      }
     } catch (err) {
       timer.markSubmit(false);
       setResult({ type: "submit", error: err.message || "Submit failed" });
@@ -305,11 +456,13 @@ export default function PracticePage() {
   };
 
   // ---------- render ----------
-  if (loading) return <Loading message="Loading problem..." />;
+  if (loading) return <Loading message={levelOne ? "Loading Level 1..." : "Loading problem..."} />;
   if (error && !problem) {
     return (
       <div className="space-y-4">
-        <Link to="/questions" className="text-sm text-sub hover:text-accent">← Back to problems</Link>
+        <Link to={levelOne ? "/" : "/questions"} className="text-sm text-sub hover:text-accent">
+          ← {levelOne ? "Back to home" : "Back to problems"}
+        </Link>
         <EmptyState
           title="Could not load this problem"
           description={error}
@@ -330,7 +483,49 @@ export default function PracticePage() {
         bookmarked={bookmarked}
         onToggleBookmark={toggleBookmark}
         user={user}
+        guestMode={guestWorkspace}
+        backTo={levelOne ? "/" : "/questions"}
+        backLabel={levelOne ? "Home" : "Problems"}
       />
+
+      {levelOne && authed && restoredNotice && (
+        <div
+          role="status"
+          className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200"
+        >
+          Your code, language and timer were restored. You can continue editing or submit your solution now.
+        </div>
+      )}
+
+      {guestWorkspace && showAuthPrompt && (
+        <div
+          role="status"
+          className="flex flex-col gap-3 rounded-xl border border-indigo-400/35 bg-indigo-500/10 p-4 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div className="flex items-start gap-3">
+            <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-indigo-500/20 text-indigo-300">
+              <LockKeyhole size={17} aria-hidden="true" />
+            </span>
+            <div>
+              <strong className="block text-sm font-semibold text-text-h">
+                Sign in or create an account to submit your solution
+              </strong>
+              <p className="mt-1 text-xs leading-relaxed text-sub">
+                Your code, selected language and timer are saved for this browser. After sign-in or email
+                verification, you return to this same Level 1 problem with everything restored.
+              </p>
+            </div>
+          </div>
+          <div className="flex shrink-0 flex-wrap gap-2">
+            <Button variant="primary" onClick={openLogin} type="button">
+              <LogIn size={15} /> Sign In to Submit
+            </Button>
+            <Button variant="outline" onClick={openRegister} type="button">
+              <UserPlus size={15} /> Create Account
+            </Button>
+          </div>
+        </div>
+      )}
 
       {error && (
         <div className="rounded-lg border border-danger/30 bg-danger-soft p-2.5 text-xs text-danger">{error}</div>
@@ -351,6 +546,7 @@ export default function PracticePage() {
             testCases={sampleTestCases}
             problemId={problem.id}
             historyKey={historyKey}
+            guestMode={guestWorkspace}
           />
         </div>
 
@@ -389,6 +585,7 @@ export default function PracticePage() {
             fontSizePref={fontSizePref}
             onPrefsChange={handlePrefsChange}
             isModified={isModified}
+            guestMode={guestWorkspace}
           />
 
           {(busy || result) && (

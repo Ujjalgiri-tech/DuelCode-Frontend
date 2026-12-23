@@ -4,9 +4,12 @@ import { useNavigate } from "react-router-dom";
 import { authService } from "../../services/authService";
 import { useAuth } from "../../context/AuthContext";
 import { useAuthModal } from "../../context/useAuthModal";
+import { getGuestReturnRoute } from "../../services/guestDraft";
 import { Spinner } from "../common/Spinner";
 import { Field } from "./Field";
 import { PasswordInput } from "./PasswordInput";
+import { PasswordRequirements } from "./PasswordRequirements";
+import { isPasswordValid, PASSWORD_MESSAGE } from "../../utils/passwordPolicy";
 
 /**
  * Forced first-login password change (e.g. dev admin bootstrap).
@@ -39,8 +42,8 @@ export function ForcePasswordChangeForm() {
     if (!form.identifier.trim()) e.identifier = "Email address is required";
     if (!form.currentPassword) e.currentPassword = "Current password is required";
     if (!form.newPassword) e.newPassword = "New password is required";
-    else if (form.newPassword.length < 6 || form.newPassword.length > 100)
-      e.newPassword = "Password must be between 6 and 100 characters";
+    else if (!isPasswordValid(form.newPassword))
+      e.newPassword = PASSWORD_MESSAGE;
     if (!form.confirmNewPassword) e.confirmNewPassword = "Please confirm your new password";
     else if (form.newPassword !== form.confirmNewPassword)
       e.confirmNewPassword = "Passwords do not match";
@@ -65,7 +68,8 @@ export function ForcePasswordChangeForm() {
       closeAuthModal();
       // Rotation complete → straight in (admins to the admin panel).
       const roles = Array.isArray(res?.user?.roles) ? res.user.roles : [];
-      navigate(roles.includes("ROLE_ADMIN") ? "/admin" : "/dashboard", {
+      const guestReturn = getGuestReturnRoute();
+      navigate(guestReturn || (roles.includes("ROLE_ADMIN") ? "/admin" : "/dashboard"), {
         replace: true,
       });
     } catch (err) {
@@ -119,12 +123,14 @@ export function ForcePasswordChangeForm() {
         name="newPassword"
         label="New password"
         autoComplete="new-password"
-        placeholder="At least 6 characters"
+        placeholder="8–14 chars, upper, lower, number, symbol"
         value={form.newPassword}
         onChange={handleChange}
         error={errors.newPassword}
+        maxLength={14}
         required
       />
+      <PasswordRequirements password={form.newPassword} id="auth-force-password-requirements" />
 
       <PasswordInput
         id="auth-force-confirm"

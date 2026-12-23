@@ -1,9 +1,9 @@
 import { api, unwrap } from "./api";
 
 /**
- * User profile + preferences. Backend only allows editing
- * username / fullName / profilePicture; email + roles + status are read-only.
- * NO password-change endpoint exists on the backend.
+ * User profile, avatar upload, preferences and email-change requests.
+ * Authenticated identity is resolved by the backend from the JWT; no user id
+ * is sent by the caller.
  */
 export const userService = {
   /** GET /api/users/me */
@@ -11,9 +11,31 @@ export const userService = {
     return unwrap(await api.get("/api/users/me"));
   },
 
-  /** PUT /api/users/me {username?,fullName?,profilePicture?} */
+  /** PUT /api/users/me {username?, fullName?, phone?, address?, profilePicture?} */
   async updateProfile(payload) {
     return unwrap(await api.put("/api/users/me", payload));
+  },
+
+  /** POST /api/users/me/avatar (multipart file, max 10 MB) */
+  async uploadAvatar(file, onUploadProgress) {
+    const form = new FormData();
+    form.append("file", file);
+    return unwrap(await api.postForm("/api/users/me/avatar", form, onUploadProgress));
+  },
+
+  /** DELETE /api/users/me/avatar */
+  async removeAvatar() {
+    return unwrap(await api.del("/api/users/me/avatar"));
+  },
+
+  /** POST /api/users/me/email/request {newEmail} */
+  async requestEmailChange(newEmail) {
+    return unwrap(await api.post("/api/users/me/email/request", { newEmail }));
+  },
+
+  /** POST /api/users/me/email/resend {newEmail} */
+  async resendEmailChange(newEmail) {
+    return unwrap(await api.post("/api/users/me/email/resend", { newEmail }));
   },
 
   /** GET /api/users/{id} */

@@ -70,7 +70,7 @@ function unwrapLoose(res) {
   return res;
 }
 
-export function useCodingTimer({ userId, problemId }) {
+export function useCodingTimer({ userId, problemId, syncEnabled = true }) {
   const storageKey = storageKeyFor(userId, problemId);
   const [state, setState] = useState(() => readLocal(storageKey));
   const [nowTick, setNowTick] = useState(() => Date.now());
@@ -80,6 +80,7 @@ export function useCodingTimer({ userId, problemId }) {
   storageKeyRef.current = storageKey;
 
   const pushSync = useCallback((next, now) => {
+    if (!syncEnabled) return;
     if (typeof codeService.syncSession !== "function") return;
     if (!problemId) return;
     const activeSeconds = Math.floor(elapsedOf(next, now) / 1000);
@@ -101,7 +102,7 @@ export function useCodingTimer({ userId, problemId }) {
     } catch {
       /* sync is best-effort */
     }
-  }, [problemId]);
+  }, [problemId, syncEnabled]);
 
   const apply = useCallback((updater, sync = false) => {
     const now = Date.now();
@@ -128,6 +129,7 @@ export function useCodingTimer({ userId, problemId }) {
 
   // Recover from the backend when there is no local session (e.g. another device).
   useEffect(() => {
+    if (!syncEnabled) return undefined;
     if (!problemId || typeof codeService.getSession !== "function") return undefined;
     let cancelled = false;
     const local = readLocal(storageKey);
@@ -163,7 +165,7 @@ export function useCodingTimer({ userId, problemId }) {
       /* ignore */
     }
     return () => { cancelled = true; };
-  }, [problemId, storageKey]);
+  }, [problemId, storageKey, syncEnabled]);
 
   // Display tick only while running (does not cause extra work when idle).
   useEffect(() => {
@@ -305,6 +307,31 @@ export function useCodingTimer({ userId, problemId }) {
     setNowTick(Date.now());
   }, []);
 
+  /** Restore a guest timer snapshot after authentication (does not sync). */
+  const restoreSnapshot = useCallback((snapshot) => {
+    if (!snapshot || typeof snapshot !== "object") return;
+    const now = Date.now();
+    const startedAt = Number(snapshot.startedAt) || null;
+    const restored = {
+      ...EMPTY,
+      startedAt,
+      firstEditAt: Number(snapshot.firstEditAt) || startedAt,
+      accumulatedMs: Math.max(0, Number(snapshot.accumulatedMs) || 0),
+      running: false,
+      paused: !!startedAt,
+      lastResumedAt: null,
+      pausedAt: startedAt ? now : null,
+      lastActivityAt: now,
+      runCount: Math.max(0, Number(snapshot.runCount) || 0),
+      submitCount: Math.max(0, Number(snapshot.submitCount) || 0),
+      status: snapshot.status === "COMPLETED" ? "COMPLETED" : (startedAt ? "PAUSED" : "NOT_STARTED"),
+    };
+    stateRef.current = restored;
+    try { localStorage.setItem(storageKeyRef.current, JSON.stringify(restored)); } catch { /* ignore */ }
+    setState(restored);
+    setNowTick(now);
+  }, []);
+
   const markRun = useCallback(() => {
     apply((prev, now) => {
       const active = elapsedOf(prev, now);
@@ -344,6 +371,7 @@ export function useCodingTimer({ userId, problemId }) {
     reset,
     markRun,
     markSubmit,
+    restoreSnapshot,
   };
 }
 

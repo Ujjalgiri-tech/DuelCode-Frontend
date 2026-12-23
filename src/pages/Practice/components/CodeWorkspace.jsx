@@ -25,6 +25,7 @@ export function CodeWorkspace({
   fontSizePref = 14,
   onPrefsChange,
   isModified = false,
+  guestMode = false,
 }) {
   const [fontSize, setFontSize] = useState(Number(fontSizePref) || 14);
   const [theme, setTheme] = useState(editorThemePref || null);
@@ -158,7 +159,14 @@ export function CodeWorkspace({
           <Button onClick={onRun} loading={runLoading} disabled={!canRun || runLoading} type="button">
             <Play size={16} /> Run Code
           </Button>
-          <Button variant="primary" onClick={onSubmit} loading={submitLoading} disabled={!canRun || submitLoading} type="button">
+          <Button
+            variant="primary"
+            onClick={onSubmit}
+            loading={submitLoading}
+            disabled={!canRun || submitLoading}
+            type="button"
+            title={guestMode ? "Sign in or create an account to submit" : "Submit solution"}
+          >
             <Send size={16} /> Submit Solution
           </Button>
         </div>
@@ -206,7 +214,9 @@ export function CodeWorkspace({
             />
             <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
               <p className="text-[10px] text-quiet">
-                Run executes only with this custom input. Submit judges the problem test cases on the server.
+                {guestMode
+                  ? "Guest preview: Run executes your code with this input. Sign in or create an account to submit officially."
+                  : "Run executes only with this custom input. Submit judges the problem test cases on the server."}
               </p>
               <Button variant="outline" size="sm" onClick={onRun} disabled={!canRun || runLoading} type="button">
                 <Play size={14} /> Run with input

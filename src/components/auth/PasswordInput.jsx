@@ -15,6 +15,7 @@ export function PasswordInput({
   placeholder,
   required,
   autoFocus,
+  maxLength,
 }) {
   const [visible, setVisible] = useState(false);
   const errorId = `${id}-error`;
@@ -35,6 +36,7 @@ export function PasswordInput({
           placeholder={placeholder}
           required={required}
           autoComplete={autoComplete}
+          maxLength={maxLength}
           className={`auth-modal__input auth-modal__input--password${error ? " auth-modal__input--error" : ""}`}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? errorId : undefined}

@@ -64,6 +64,21 @@ export const authService = {
   },
 
   /**
+   * POST /api/users/me/email/verify {newEmail,otp} — verifies the code sent to
+   * the new address. The backend returns a refreshed JWT + updated user.
+   */
+  async verifyEmailChange(payload) {
+    const res = await api.post("/api/users/me/email/verify", payload);
+    return persistAuth(unwrap(res));
+  },
+
+  /** POST /api/users/me/email/resend {newEmail} */
+  async resendEmailChange(payload) {
+    const res = await api.post("/api/users/me/email/resend", payload);
+    return unwrap(res);
+  },
+
+  /**
    * POST /api/auth/oauth2/exchange {code} → exchanges the single-use OAuth2
    * handoff code for the DuelCode JWT + user profile. The JWT never appears
    * in a URL.

@@ -6,7 +6,7 @@ import { difficultyColor } from "../../../utils/helpers";
 import { CodingTimer } from "./CodingTimer";
 
 /** Workspace top bar: back link, problem identity, bookmark, timer, account. */
-export function PracticeHeader({ problem, timer, bookmarked, onToggleBookmark, user }) {
+export function PracticeHeader({ problem, timer, bookmarked, onToggleBookmark, user, guestMode = false, backTo = "/questions", backLabel = "Problems" }) {
   const displayName = user?.fullName || user?.username || "Account";
   const initials = (displayName || "?").split(" ").map((p) => p[0]).join("").toUpperCase().slice(0, 2);
 
@@ -17,12 +17,17 @@ export function PracticeHeader({ problem, timer, bookmarked, onToggleBookmark, u
     >
       <div className="flex min-w-0 items-center gap-3">
         <Link
-          to="/questions"
+          to={backTo}
           className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs text-sub hover:bg-muted hover:text-text"
-          aria-label="Back to problems"
+          aria-label={backTo === "/" ? "Back to home" : "Back to problems"}
         >
-          <ChevronLeft size={15} /> Problems
+          <ChevronLeft size={15} /> {backLabel}
         </Link>
+        {guestMode && (
+          <span className="hidden sm:inline-flex items-center gap-1.5 rounded-md border border-cyan-400/30 bg-cyan-400/10 px-2 py-1 text-[11px] font-semibold text-cyan-300">
+            Level 1 · Guest preview
+          </span>
+        )}
         <span className="hidden md:inline-flex items-center gap-1.5 rounded-md bg-indigo-500/10 px-2 py-1 text-[11px] font-semibold text-accent">
           <Code2 size={13} /> DuelCode
         </span>

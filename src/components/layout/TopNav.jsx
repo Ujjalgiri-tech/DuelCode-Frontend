@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
-import { useTheme } from "../../context/ThemeContext";
 import { Icon } from "../common/Icon";
+import { ThemeToggle } from "../common/ThemeToggle";
+import { Avatar } from "../common/Avatar";
+import { BrandLink } from "../common/BrandLink";
 
 export function TopNav({ onOpenMobile, pageTitle }) {
   const { user } = useAuth();
-  const { toggleTheme, theme } = useTheme();
   const location = useLocation();
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
@@ -25,6 +26,7 @@ export function TopNav({ onOpenMobile, pageTitle }) {
         <button className="mobile-menu" onClick={onOpenMobile} aria-label="Open navigation">
           <Icon name="menu" />
         </button>
+        <BrandLink className="topbar-brand-mobile" />
         <strong>{pageTitle || titleFor(location.pathname)}</strong>
       </div>
       <div>
@@ -38,14 +40,10 @@ export function TopNav({ onOpenMobile, pageTitle }) {
           />
           <kbd aria-hidden="true">↵</kbd>
         </form>
-        <button className="icon-btn" onClick={toggleTheme} aria-label="Toggle color theme" title="Toggle color theme">
-          <Icon name={theme === "dark" ? "sun" : "moon"} />
-        </button>
-        <Link to="/profile" className="profile">
-          <span>
-            {user?.profilePicture ? <img src={user.profilePicture} alt="" className="rounded-full w-full h-full object-cover" /> : initials(displayName)}
-          </span>
-          <div>
+        <ThemeToggle />
+        <Link to="/profile" className="profile" aria-label={`Open profile for ${displayName}`}>
+          <Avatar src={user?.profilePicture} name={displayName} size="md" />
+          <div className="profile-meta">
             <strong>{displayName}</strong>
             <small>{(user?.roles || []).includes("ROLE_ADMIN") ? "Admin" : "Member"}</small>
           </div>
@@ -53,10 +51,6 @@ export function TopNav({ onOpenMobile, pageTitle }) {
       </div>
     </header>
   );
-}
-
-function initials(name) {
-  return (name || "?").split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2);
 }
 
 function titleFor(path) {

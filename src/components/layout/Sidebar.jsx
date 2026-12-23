@@ -1,7 +1,8 @@
 import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { Icon } from "../common/Icon";
-import { Logo } from "../common/Logo";
+import { BrandLink } from "../common/BrandLink";
+import { Avatar } from "../common/Avatar";
 
 const NAV_ITEMS = [
   { key: "dashboard", label: "Dashboard", href: "/dashboard", icon: "dashboard" },
@@ -22,7 +23,7 @@ export function Sidebar({ mobile, onClose }) {
   return (
     <aside className={`sidebar${mobile ? " open" : ""}`} aria-label="Primary navigation">
       <div className="sidebar-head">
-        <Link to="/dashboard" onClick={onClose} aria-label="DuelCode dashboard"><Logo /></Link>
+        <BrandLink className="brand-link" onClick={onClose} />
         <button onClick={onClose} aria-label="Close navigation" className="md:hidden">
           <Icon name="x" />
         </button>
@@ -46,15 +47,13 @@ export function Sidebar({ mobile, onClose }) {
       </nav>
 
       <div className="mt-auto space-y-3">
-        <div className="level" title="Account">
-          <span>
-            <Icon name="users" />
-          </span>
-          <div className="min-w-0">
+        <Link to="/profile" className="level" title="Open profile">
+          <Avatar src={user?.profilePicture} name={displayName} size="md" />
+          <div className="level-info min-w-0">
             <small>Signed in as</small>
             <strong className="truncate block">{displayName}</strong>
           </div>
-        </div>
+        </Link>
         <button className="logout" onClick={logout}>
           <Icon name="logout" /> Logout
         </button>

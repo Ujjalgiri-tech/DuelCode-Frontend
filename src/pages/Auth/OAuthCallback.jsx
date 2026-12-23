@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { clearAuth } from "../../services/api";
 import { authService } from "../../services/authService";
+import { getGuestReturnRoute } from "../../services/guestDraft";
 import { useAuth } from "../../context/AuthContext";
 import { useAuthModal } from "../../context/useAuthModal";
 import { Loading } from "../../components/common/Spinner";
@@ -53,7 +54,7 @@ export default function OAuthCallbackPage() {
         login(data);
         closeAuthModal();
         const isAdmin = u && Array.isArray(u.roles) && u.roles.includes("ROLE_ADMIN");
-        navigate(isAdmin ? "/admin" : "/dashboard", { replace: true });
+        navigate(getGuestReturnRoute() || (isAdmin ? "/admin" : "/dashboard"), { replace: true });
       })
       .catch((err) => {
         clearAuth();

@@ -6,6 +6,16 @@ import { api } from "./api";
  * - Admin writes: /api/problems + /api/testcases
  */
 export const questionService = {
+  /** Public landing catalog (10 levels, no user progress). */
+  publicLevels() {
+    return api.get("/api/public/levels");
+  },
+
+  /** Public Level 1 problem with real sample test cases only. */
+  levelOne() {
+    return api.get("/api/public/level-1");
+  },
+
   /** GET /api/questions list {page,size,sort,difficulty,title,moduleId} */
   list(params) {
     return api.get("/api/questions", params);

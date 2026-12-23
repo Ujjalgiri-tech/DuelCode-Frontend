@@ -30,6 +30,18 @@ export const codeService = {
     return api.post("/api/code/run", payload);
   },
 
+  /** Public Level 1 guest run: custom input only, never records a submission or XP. */
+  guestRun({ sourceCode, language, input, timeLimitSeconds, memoryLimitMb }) {
+    const payload = {
+      sourceCode,
+      ...(language ? { language } : {}),
+      input: input ?? "",
+      ...(timeLimitSeconds ? { timeLimitSeconds } : {}),
+      ...(memoryLimitMb ? { memoryLimitMb } : {}),
+    };
+    return api.post("/api/code/guest/run", payload);
+  },
+
   /** Judge against the problem's database test cases. */
   submit({ problemId, questionId, sourceCode, language, languageId, programmingLanguage }) {
     if (language) {
