@@ -6,7 +6,7 @@ import { Button } from "../common/Button";
 import { Input } from "../common/Input";
 import { Alert } from "../common/EmptyState";
 import { PasswordRequirements } from "../auth/PasswordRequirements";
-import { isPasswordValid, PASSWORD_MESSAGE } from "../../utils/passwordPolicy";
+import { getFirstPasswordError } from "../../utils/passwordPolicy";
 
 /**
  * Authenticated change-password form for Profile Settings / Security.
@@ -26,7 +26,10 @@ export default function ChangePasswordSection() {
     const e = {};
     if (!form.currentPassword) e.currentPassword = "Current password is required";
     if (!form.newPassword) e.newPassword = "New password is required";
-    else if (!isPasswordValid(form.newPassword)) e.newPassword = PASSWORD_MESSAGE;
+    else {
+      const passwordError = getFirstPasswordError(form.newPassword);
+      if (passwordError) e.newPassword = passwordError;
+    }
     if (!form.confirmNewPassword) e.confirmNewPassword = "Please confirm your new password";
     else if (form.newPassword !== form.confirmNewPassword) e.confirmNewPassword = "Passwords do not match";
     setErrors(e);
@@ -58,7 +61,7 @@ export default function ChangePasswordSection() {
     } catch (err) {
       const serverFields = err.fieldErrors || {};
       if (Object.keys(serverFields).length) setErrors(serverFields);
-      setServerError(err.message || "Could not update password. Please try again.");
+      else setServerError(err.message || "Could not update password. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -98,11 +101,10 @@ export default function ChangePasswordSection() {
             type="password"
             label="New password"
             autoComplete="new-password"
-            placeholder="8–14 chars, upper, lower, number, symbol"
+            placeholder="At least 8 characters"
             value={form.newPassword}
             onChange={handleChange}
             error={errors.newPassword}
-            maxLength={14}
             required
           />
           <PasswordRequirements password={form.newPassword} id="settings-password-requirements" />
@@ -116,7 +118,6 @@ export default function ChangePasswordSection() {
           value={form.confirmNewPassword}
           onChange={handleChange}
           error={errors.confirmNewPassword}
-          maxLength={14}
           required
         />
         <Button type="submit" loading={loading}>

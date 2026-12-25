@@ -6,6 +6,7 @@ import { API_BASE, setRemember, getRemember } from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
 import { useAuthModal } from "../../context/useAuthModal";
 import { getGuestReturnRoute } from "../../services/guestDraft";
+import { consumeReturnRoute } from "../../services/returnRoute";
 import { Spinner } from "../common/Spinner";
 import { Field } from "./Field";
 import { PasswordInput } from "./PasswordInput";
@@ -61,7 +62,8 @@ export function LoginForm() {
       closeAuthModal();
       const roles = Array.isArray(res?.user?.roles) ? res.user.roles : [];
       const guestReturn = getGuestReturnRoute();
-      navigate(guestReturn || (roles.includes("ROLE_ADMIN") ? "/admin" : "/dashboard"), {
+      const returnRoute = consumeReturnRoute(res?.user, roles);
+      navigate(guestReturn || returnRoute || (roles.includes("ROLE_ADMIN") ? "/admin" : "/dashboard"), {
         replace: true,
       });
     } catch (err) {
@@ -73,7 +75,7 @@ export function LoginForm() {
       const mapped = { ...fieldErrors };
       if (mapped.emailOrUsername && !mapped.identifier) mapped.identifier = mapped.emailOrUsername;
       if (Object.keys(mapped).length) setErrors(mapped);
-      setServerError(err.message || "Login failed. Please check your email and password.");
+      else setServerError(err.message || "Login failed. Please check your email and password.");
     } finally {
       setLoading(false);
     }

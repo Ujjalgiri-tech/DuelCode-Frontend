@@ -56,7 +56,7 @@ function focusFirstField(panel) {
  * Rendered once at the app root; shared by Login / Register / Forgot Password.
  */
 export function AuthModal() {
-  const { mode, closeAuthModal } = useAuthModal();
+  const { mode, notice, closeAuthModal } = useAuthModal();
   const open = mode !== AUTH_MODAL_MODES.CLOSED;
 
   const panelRef = useRef(null);
@@ -171,6 +171,9 @@ export function AuthModal() {
         </header>
 
         <div className="auth-modal__body">
+          {notice && mode === AUTH_MODAL_MODES.LOGIN && (
+            <div className="auth-modal__notice" role="status">{notice}</div>
+          )}
           {mode === AUTH_MODAL_MODES.LOGIN && <LoginForm key="login" />}
           {mode === AUTH_MODAL_MODES.REGISTER && <RegisterForm key="register" />}
           {mode === AUTH_MODAL_MODES.FORGOT_PASSWORD && <ForgotPasswordForm key="forgot-password" />}

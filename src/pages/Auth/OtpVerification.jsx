@@ -6,6 +6,7 @@ import { OtpVerificationForm } from "../../components/auth/OtpVerificationForm";
 import { BrandLink } from "../../components/common/BrandLink";
 import { Icon } from "../../components/common/Icon";
 import { getGuestReturnRoute } from "../../services/guestDraft";
+import { consumeReturnRoute } from "../../services/returnRoute";
 import { ThemeToggle } from "../../components/common/ThemeToggle";
 
 /**
@@ -26,7 +27,8 @@ export default function OtpVerificationPage() {
     const guestReturn = getGuestReturnRoute();
     if (guestReturn) return guestReturn;
     const roles = Array.isArray(data?.user?.roles) ? data.user.roles : [];
-    return roles.includes("ROLE_ADMIN") ? "/admin" : "/dashboard";
+    const returnRoute = consumeReturnRoute(data?.user, roles);
+    return returnRoute || (roles.includes("ROLE_ADMIN") ? "/admin" : "/dashboard");
   };
 
   useEffect(() => {

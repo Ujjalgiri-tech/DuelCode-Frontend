@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { clearAuth } from "../../services/api";
 import { authService } from "../../services/authService";
 import { getGuestReturnRoute } from "../../services/guestDraft";
+import { consumeReturnRoute } from "../../services/returnRoute";
 import { useAuth } from "../../context/AuthContext";
 import { useAuthModal } from "../../context/useAuthModal";
 import { Loading } from "../../components/common/Spinner";
@@ -53,8 +54,10 @@ export default function OAuthCallbackPage() {
         const u = data?.user || null;
         login(data);
         closeAuthModal();
-        const isAdmin = u && Array.isArray(u.roles) && u.roles.includes("ROLE_ADMIN");
-        navigate(getGuestReturnRoute() || (isAdmin ? "/admin" : "/dashboard"), { replace: true });
+        const roles = Array.isArray(u?.roles) ? u.roles : [];
+        const isAdmin = roles.includes("ROLE_ADMIN");
+        const returnRoute = consumeReturnRoute(u, roles);
+        navigate(getGuestReturnRoute() || returnRoute || (isAdmin ? "/admin" : "/dashboard"), { replace: true });
       })
       .catch((err) => {
         clearAuth();

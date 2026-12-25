@@ -893,7 +893,7 @@ details p {
 .app {
   min-height: 100vh;
   display: grid;
-  grid-template-columns: 238px 1fr;
+  grid-template-columns: 264px minmax(0, 1fr);
   background: var(--bg);
 }
 .sidebar {
@@ -901,7 +901,7 @@ details p {
   position: sticky;
   top: 0;
   z-index: 30;
-  padding: 17px 13px;
+  padding: 20px 16px 16px;
   display: flex;
   flex-direction: column;
   background: var(--surface);
@@ -2161,9 +2161,11 @@ details p {
   }
   .sidebar {
     position: fixed;
-    left: -250px;
-    width: 238px;
-    transition: left 0.2s;
+    left: -300px;
+    width: 280px;
+    max-width: 86vw;
+    transition: left 0.22s ease;
+    box-shadow: var(--shadow);
   }
   .sidebar.open {
     left: 0;

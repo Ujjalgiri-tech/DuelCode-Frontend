@@ -146,11 +146,11 @@ describe('AuthModal', () => {
     expect(screen.getByLabelText('New password')).toBeInTheDocument();
     expect(screen.getByLabelText('Confirm new password')).toBeInTheDocument();
     await user.type(screen.getByLabelText('Reset code'), '123456');
-    await user.type(screen.getByLabelText('New password'), 'newpass123');
-    await user.type(screen.getByLabelText('Confirm new password'), 'newpass123');
+    await user.type(screen.getByLabelText('New password'), 'NewPass@123');
+    await user.type(screen.getByLabelText('Confirm new password'), 'NewPass@123');
     await user.click(screen.getByRole('button', { name: 'Reset Password' }));
     await waitFor(() => expect(mockReset).toHaveBeenCalledWith({
-      email: 'jane@example.com', otp: '123456', newPassword: 'newpass123', confirmNewPassword: 'newpass123',
+      email: 'jane@example.com', otp: '123456', newPassword: 'NewPass@123', confirmNewPassword: 'NewPass@123',
     }));
     expect((await screen.findByRole('status')).textContent).toMatch(/password was reset/i);
   });
@@ -237,9 +237,9 @@ describe('AuthModal', () => {
     renderModal();
     await openLogin(user);
     await user.type(screen.getByLabelText('Email address'), 'jane@example.com');
-    await user.type(screen.getByLabelText('Password'), 'password123');
+    await user.type(screen.getByLabelText('Password'), 'StrongPass@1');
     await user.click(screen.getByRole('button', { name: 'Sign In' }));
-    await waitFor(() => expect(mockAuthLogin).toHaveBeenCalledWith({ identifier: 'jane@example.com', password: 'password123' }));
+    await waitFor(() => expect(mockAuthLogin).toHaveBeenCalledWith({ identifier: 'jane@example.com', password: 'StrongPass@1' }));
     await waitFor(() => expect(mockLogin).toHaveBeenCalledWith(authResponse));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     // Successful login must land the user on their dashboard.
@@ -253,8 +253,8 @@ describe('AuthModal', () => {
     await openRegister(user);
     await user.type(screen.getByLabelText('Full name'), 'Jane Doe');
     await user.type(screen.getByLabelText('Email address'), 'jane@example.com');
-    await user.type(screen.getByLabelText('Password'), 'password123');
-    await user.type(screen.getByLabelText('Confirm password'), 'password123');
+    await user.type(screen.getByLabelText('Password'), 'StrongPass@1');
+    await user.type(screen.getByLabelText('Confirm password'), 'StrongPass@1');
     await user.click(screen.getByRole('button', { name: 'Create Account' }));
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Email is already in use');
@@ -268,8 +268,8 @@ describe('AuthModal', () => {
     await openRegister(user);
     await user.type(screen.getByLabelText('Full name'), 'Jane Doe');
     await user.type(screen.getByLabelText('Email address'), 'jane@example.com');
-    await user.type(screen.getByLabelText('Password'), 'password123');
-    await user.type(screen.getByLabelText('Confirm password'), 'different1');
+    await user.type(screen.getByLabelText('Password'), 'StrongPass@1');
+    await user.type(screen.getByLabelText('Confirm password'), 'Different@1');
     await user.click(screen.getByRole('button', { name: 'Create Account' }));
     expect(await screen.findByText('Passwords do not match')).toBeInTheDocument();
     expect(mockAuthRegister).not.toHaveBeenCalled();
@@ -282,14 +282,14 @@ describe('AuthModal', () => {
     await openRegister(user);
     await user.type(screen.getByLabelText('Full name'), 'Jane Doe');
     await user.type(screen.getByLabelText('Email address'), 'jane@example.com');
-    await user.type(screen.getByLabelText('Password'), 'password123');
-    await user.type(screen.getByLabelText('Confirm password'), 'password123');
+    await user.type(screen.getByLabelText('Password'), 'StrongPass@1');
+    await user.type(screen.getByLabelText('Confirm password'), 'StrongPass@1');
     await user.click(screen.getByRole('button', { name: 'Create Account' }));
     await waitFor(() => expect(mockAuthRegister).toHaveBeenCalledWith({
       fullName: 'Jane Doe',
       email: 'jane@example.com',
-      password: 'password123',
-      confirmPassword: 'password123',
+      password: 'StrongPass@1',
+      confirmPassword: 'StrongPass@1',
     }));
     // No JWT yet: registration must NOT log the user in, it must route to OTP entry.
     await waitFor(() =>
@@ -322,16 +322,16 @@ describe('AuthModal', () => {
     expect(mockLogin).not.toHaveBeenCalled();
 
     await user.type(screen.getByLabelText('Current password'), 'admin@123');
-    await user.type(screen.getByLabelText('New password'), 'brandNewPass1');
-    await user.type(screen.getByLabelText('Confirm new password'), 'brandNewPass1');
+    await user.type(screen.getByLabelText('New password'), 'BrandNew@1');
+    await user.type(screen.getByLabelText('Confirm new password'), 'BrandNew@1');
     await user.click(screen.getByRole('button', { name: 'Set New Password' }));
 
     await waitFor(() =>
       expect(mockForceChange).toHaveBeenCalledWith({
         identifier: 'admin@gmail.com',
         currentPassword: 'admin@123',
-        newPassword: 'brandNewPass1',
-        confirmNewPassword: 'brandNewPass1',
+        newPassword: 'BrandNew@1',
+        confirmNewPassword: 'BrandNew@1',
       })
     );
     await waitFor(() =>

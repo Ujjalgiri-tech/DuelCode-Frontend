@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, useCallback, useMemo } from "react";
 import { authService } from "../services/authService";
-import { clearAuth, getToken } from "../services/api";
+import { clearAuth, clearUserCaches, getToken } from "../services/api";
+import { markExplicitLogout } from "../services/returnRoute";
 import { startIdleSession, stopIdleSession, IDLE_MINUTES } from "../services/sessionTimer";
 
 const AuthContext = createContext(null);
@@ -71,8 +72,18 @@ export function AuthProvider({ children }) {
   }, [user]);
 
   const logout = useCallback(async () => {
-    await authService.logout();
-    setUser(null);
+    markExplicitLogout();
+    try {
+      // Revoke the server-side token while it is still available, then clear
+      // all local authentication/session data even if revocation fails.
+      await authService.logout();
+    } catch {
+      /* best-effort revocation */
+    } finally {
+      clearUserCaches();
+      setUser(null);
+      setAuthError(null);
+    }
   }, []);
 
   const value = useMemo(() => ({

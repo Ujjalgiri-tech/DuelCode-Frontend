@@ -16,6 +16,7 @@ import { PracticeHeader } from "./components/PracticeHeader";
 import { ProblemPanel } from "./components/ProblemPanel";
 import { CodeWorkspace } from "./components/CodeWorkspace";
 import { ExecutionPanel } from "./components/ExecutionPanel";
+import { DebugSuggestionCard } from "./components/DebugSuggestionCard";
 import { useCodingTimer } from "./useCodingTimer";
 
 const PREF_KEY = "duelcode_preferred_language";
@@ -111,6 +112,10 @@ export default function PracticePage({ levelOne = false }) {
   const [bookmarked, setBookmarked] = useState(false);
   const [restoredNotice, setRestoredNotice] = useState(false);
   const [showAuthPrompt, setShowAuthPrompt] = useState(false);
+  const [debugSuggestion, setDebugSuggestion] = useState(null);
+  const [debugLoading, setDebugLoading] = useState(false);
+  const [debugError, setDebugError] = useState(null);
+  const [lastRunOutput, setLastRunOutput] = useState("");
   const [desktop, setDesktop] = useState(() => {
     if (typeof window === "undefined" || typeof window.matchMedia !== "function") return true;
     return window.matchMedia("(min-width: 1024px)").matches;
@@ -149,6 +154,10 @@ export default function PracticePage({ levelOne = false }) {
     restoredRef.current = false;
     setRestoredNotice(false);
     setShowAuthPrompt(false);
+    setDebugSuggestion(null);
+    setDebugError(null);
+    setDebugLoading(false);
+    setLastRunOutput("");
     try {
       if (levelOne) {
         const res = await questionService.levelOne();
@@ -375,24 +384,86 @@ export default function PracticePage({ levelOne = false }) {
     });
   };
 
+  const runVerdictFor = (data) => {
+    const status = String(data?.status || "").toLowerCase();
+    if (status.includes("compilation")) return "COMPILATION_ERROR";
+    if (status.includes("runtime")) return "RUNTIME_ERROR";
+    if (status.includes("time") && status.includes("limit")) return "TIME_LIMIT_EXCEEDED";
+    if (status.includes("memory") && status.includes("limit")) return "MEMORY_LIMIT_EXCEEDED";
+    return null;
+  };
+
+  const requestDebugSuggestion = async ({ verdict, compilationOutput, stderr, customInput: runInput, customOutput, sourceCode, language }) => {
+    if (!sourceCode || !String(sourceCode).trim() || !language) return;
+    setDebugLoading(true);
+    setDebugError(null);
+    setDebugSuggestion(null);
+    try {
+      const payload = {
+        sourceCode,
+        language,
+        ...(problem?.id != null ? { problemId: problem.id } : {}),
+        ...(verdict ? { verdict } : {}),
+        ...(compilationOutput ? { compilationOutput } : {}),
+        ...(stderr ? { stderr } : {}),
+        ...(runInput != null ? { customInput: String(runInput) } : {}),
+        ...(customOutput != null ? { customOutput: String(customOutput) } : {}),
+      };
+      const res = guestWorkspace
+        ? await codeService.guestDebug(payload)
+        : await codeService.debug(payload);
+      setDebugSuggestion(unwrapRes(res) || null);
+    } catch (err) {
+      setDebugError(err.message || "Debugging suggestions are unavailable right now. Use the compiler and error details above.");
+    } finally {
+      setDebugLoading(false);
+    }
+  };
+
+  const applyDebugCode = (nextCode) => {
+    if (typeof nextCode !== "string") return;
+    setDrafts((d) => ({ ...d, [langKey]: nextCode }));
+    try { localStorage.setItem(draftKey(langKey), nextCode); } catch { /* ignore */ }
+    timer.onEdit();
+  };
+
   const handleRun = async () => {
     if (!problem || !langKey || busy || !String(currentCode || "").trim()) return;
     if (guestWorkspace) persistGuestDraft();
     setRunLoading(true);
     setResult(null);
+    setDebugSuggestion(null);
+    setDebugError(null);
     timer.markRun();
+    const submittedInput = customInput ?? "";
     try {
       const payload = {
         sourceCode: currentCode,
         language: langKey,
-        input: customInput,
+        input: submittedInput,
       };
       const res = guestWorkspace
         ? await codeService.guestRun(payload)
         : await codeService.run(payload);
-      setResult({ type: "run", data: unwrapRes(res) || {} });
+      const data = unwrapRes(res) || {};
+      setResult({ type: "run", data });
+      if (data.stdout != null) setLastRunOutput(String(data.stdout));
+      if (data.success === false) {
+        const verdict = runVerdictFor(data);
+        if (verdict) {
+          requestDebugSuggestion({
+            verdict,
+            compilationOutput: data.compilationOutput,
+            stderr: data.stderr,
+            customInput: submittedInput,
+            customOutput: data.stdout,
+            sourceCode: currentCode,
+            language: langKey,
+          });
+        }
+      }
     } catch (err) {
-      setResult({ type: "run", error: err.message || "Run failed" });
+      setResult({ type: "run", error: err.message || "Run failed. Please try again." });
     } finally {
       setRunLoading(false);
     }
@@ -410,6 +481,8 @@ export default function PracticePage({ levelOne = false }) {
     }
     setSubmitLoading(true);
     setResult(null);
+    setDebugSuggestion(null);
+    setDebugError(null);
     try {
       const res = await codeService.submit({
         problemId: problem.id,
@@ -424,9 +497,20 @@ export default function PracticePage({ levelOne = false }) {
         clearGuestDraft();
         setRestoredNotice(false);
       }
+      if (data.verdict && data.verdict !== "ACCEPTED") {
+        requestDebugSuggestion({
+          verdict: data.verdict,
+          compilationOutput: data.compilationOutput,
+          stderr: data.stderr,
+          customInput,
+          customOutput: lastRunOutput,
+          sourceCode: currentCode,
+          language: langKey,
+        });
+      }
     } catch (err) {
       timer.markSubmit(false);
-      setResult({ type: "submit", error: err.message || "Submit failed" });
+      setResult({ type: "submit", error: err.message || "Submit failed. Please try again." });
     } finally {
       setSubmitLoading(false);
     }
@@ -593,7 +677,22 @@ export default function PracticePage({ levelOne = false }) {
               result={result}
               busy={busy}
               problem={problem}
-              loadingLabel={submitLoading ? "Judging against test cases…" : "Executing code…"}
+              loadingLabel={submitLoading ? "Evaluating your solution…" : "Executing code…"}
+              onClear={() => {
+                setResult(null);
+                setDebugSuggestion(null);
+                setDebugError(null);
+              }}
+            />
+          )}
+
+          {(debugLoading || debugError || debugSuggestion) && (
+            <DebugSuggestionCard
+              suggestion={debugSuggestion}
+              loading={debugLoading}
+              error={debugError}
+              currentCode={currentCode}
+              onApply={applyDebugCode}
             />
           )}
         </div>

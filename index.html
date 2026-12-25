@@ -11,13 +11,15 @@
       (function () {
         try {
           var saved = localStorage.getItem("duelcode-theme") || localStorage.getItem("duelcode_theme");
-          var theme = saved === "light" ? "light" : "dark";
+          var prefersLight = window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches;
+          var theme = (saved === "light" || saved === "dark") ? saved : (prefersLight ? "light" : "dark");
           document.documentElement.dataset.theme = theme;
           document.documentElement.style.colorScheme = theme;
           document.documentElement.classList.toggle("dark", theme === "dark");
           document.documentElement.classList.toggle("light", theme === "light");
         } catch (e) {
           document.documentElement.dataset.theme = "dark";
+          document.documentElement.classList.add("dark");
         }
       })();
     </script>

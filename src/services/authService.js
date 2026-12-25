@@ -124,13 +124,16 @@ export const authService = {
 
   /** POST /api/auth/logout - revokes JWT server-side; always clears local. */
   async logout() {
-    try {
-      await api.post("/api/auth/logout");
-    } catch {
+    // Capture the token before clearing local auth so the server-side
+    // revocation request can still authenticate.
+    const token = getToken();
+    const headers = token ? { Authorization: `Bearer ${token}` } : {};
+    const request = api.postWithHeaders("/api/auth/logout", {}, headers).catch(() => {
       // logout must never strand the user in a stuck session
-    } finally {
-      clearAuth();
-    }
+      return null;
+    });
+    clearAuth();
+    return request;
   },
 
   /** GET /api/auth/me */

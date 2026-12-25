@@ -21,9 +21,9 @@ function pageOf(res) {
 }
 
 function verdictColor(verdict) {
-  if (verdict === "ACCEPTED") return "text-emerald-400";
-  if (verdict === "PENDING") return "text-amber-300";
-  return "text-rose-400";
+  if (verdict === "ACCEPTED") return "text-[color:var(--success)]";
+  if (verdict === "PENDING") return "text-[color:var(--warning)]";
+  return "text-[color:var(--danger)]";
 }
 
 /** Paginated submission history for one problem (owner-only source code). */

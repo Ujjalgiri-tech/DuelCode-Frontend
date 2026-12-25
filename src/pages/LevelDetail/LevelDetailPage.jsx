@@ -19,7 +19,7 @@ const STATUS_STYLE = {
   AVAILABLE: "bg-indigo-500/15 text-indigo-300 border-indigo-500/30",
   IN_PROGRESS: "bg-sky-500/15 text-sky-300 border-sky-500/30",
   COMPLETED: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
-  MASTERED: "bg-amber-500/15 text-amber-300 border-amber-500/30",
+  MASTERED: "bg-amber-500/15 text-[color:var(--warning)] border-amber-500/30",
 };
 
 const PROGRESS_BY_STATUS = {
@@ -32,7 +32,7 @@ const PROGRESS_BY_STATUS = {
 
 const DIFFICULTY_STYLE = {
   EASY: "bg-emerald-500/15 text-emerald-300",
-  MEDIUM: "bg-amber-500/15 text-amber-300",
+  MEDIUM: "bg-amber-500/15 text-[color:var(--warning)]",
   HARD: "bg-rose-500/15 text-rose-300",
 };
 
@@ -157,7 +157,7 @@ export default function LevelDetailPage() {
           </div>
           <div className="rounded-xl border border-border bg-bg p-3">
             <p className="text-[11px] uppercase tracking-wide text-quiet">XP reward</p>
-            <p className="mt-1 text-sm font-bold text-amber-300">+{detail.xpReward ?? 100} XP</p>
+            <p className="mt-1 text-sm font-bold text-[color:var(--warning)]">+{detail.xpReward ?? 100} XP</p>
           </div>
           <div className="rounded-xl border border-border bg-bg p-3">
             <p className="text-[11px] uppercase tracking-wide text-quiet">Topic</p>
@@ -220,7 +220,7 @@ export default function LevelDetailPage() {
           <ul className="mt-3 space-y-2">
             {(detail.learningObjectives || []).map((obj, i) => (
               <li key={i} className="flex items-start gap-2 text-sm text-sub">
-                <Icon name="check" size={15} className="mt-0.5 shrink-0 text-emerald-400" />
+                <Icon name="check" size={15} className="mt-0.5 shrink-0 text-[color:var(--success)]" />
                 <span>{obj}</span>
               </li>
             ))}
@@ -290,7 +290,7 @@ export default function LevelDetailPage() {
             </div>
             <div>
               <p className="text-[11px] uppercase tracking-wide text-quiet">Stars</p>
-              <p className="mt-1 text-sm font-bold text-amber-300">{stars} / 3</p>
+              <p className="mt-1 text-sm font-bold text-[color:var(--warning)]">{stars} / 3</p>
             </div>
           </div>
         )}

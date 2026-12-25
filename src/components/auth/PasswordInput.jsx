@@ -54,7 +54,7 @@ export function PasswordInput({
         </button>
       </div>
       {error && (
-        <p className="auth-modal__field-error" id={errorId}>
+        <p className="auth-modal__field-error dc-field-error" id={errorId} role="alert">
           {error}
         </p>
       )}

@@ -50,7 +50,7 @@ export function PracticeHeader({ problem, timer, bookmarked, onToggleBookmark, u
           onClick={onToggleBookmark}
           className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs transition-colors ${
             bookmarked
-              ? "border-amber-400/40 bg-amber-400/10 text-amber-300"
+              ? "border-amber-400/40 bg-amber-400/10 text-[color:var(--warning)]"
               : "border-border text-sub hover:bg-muted hover:text-text"
           }`}
           aria-label={bookmarked ? "Remove bookmark" : "Bookmark problem"}

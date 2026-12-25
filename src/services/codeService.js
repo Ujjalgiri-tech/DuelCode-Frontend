@@ -42,6 +42,20 @@ export const codeService = {
     return api.post("/api/code/guest/run", payload);
   },
 
+  /** Optional debugging suggestion for a failed/incorrect run or submission. */
+  debug({ sourceCode, language, problemId, verdict, compilationOutput, stderr, customInput, customOutput }) {
+    return api.post("/api/code/debug", compactDebugPayload({
+      sourceCode, language, problemId, verdict, compilationOutput, stderr, customInput, customOutput,
+    }));
+  },
+
+  /** Guest debugging suggestion (Level 1 preview). Never includes hidden tests. */
+  guestDebug({ sourceCode, language, problemId, verdict, compilationOutput, stderr, customInput, customOutput }) {
+    return api.post("/api/code/guest/debug", compactDebugPayload({
+      sourceCode, language, problemId, verdict, compilationOutput, stderr, customInput, customOutput,
+    }));
+  },
+
   /** Judge against the problem's database test cases. */
   submit({ problemId, questionId, sourceCode, language, languageId, programmingLanguage }) {
     if (language) {
@@ -76,5 +90,13 @@ export const codeService = {
     return api.post("/api/code/sessions/sync", payload);
   },
 };
+
+function compactDebugPayload(payload) {
+  const out = {};
+  Object.entries(payload || {}).forEach(([key, value]) => {
+    if (value !== undefined && value !== null) out[key] = value;
+  });
+  return out;
+}
 
 export default codeService;

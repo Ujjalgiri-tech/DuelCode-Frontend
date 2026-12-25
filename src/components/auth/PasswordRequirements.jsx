@@ -1,35 +1,37 @@
-import { Check, X } from "lucide-react";
-import { getPasswordChecks, PASSWORD_MESSAGE } from "../../utils/passwordPolicy";
+import { Check, Info } from "lucide-react";
+import {
+  getFirstPasswordError,
+  PASSWORD_INITIAL_HINT,
+} from "../../utils/passwordPolicy";
 
 /**
- * Live password requirement checklist. Each row updates as the user types so
- * the frontend never marks a password valid when the backend would reject it.
+ * One-at-a-time password feedback.
+ *
+ * - Empty password: shows the simple initial hint.
+ * - While typing: shows only the first unmet requirement.
+ * - Valid password: shows a single success line.
  */
-export function PasswordRequirements({ password, id = "password-requirements", showMessage = true }) {
-  const checks = getPasswordChecks(password);
+export function PasswordRequirements({ password, id = "password-requirements" }) {
+  const pw = String(password || "");
+  const firstError = getFirstPasswordError(pw);
+  const complete = pw.length > 0 && !firstError;
+  const message = !pw ? PASSWORD_INITIAL_HINT : complete ? "Password meets all requirements." : firstError;
+
   return (
-    <div className="password-rules" id={id} aria-live="polite">
-      {showMessage && <p className="password-rules__hint">{PASSWORD_MESSAGE}</p>}
-      <ul className="password-rules__list">
-        {checks.map((check) => (
-          <li
-            key={check.key}
-            className={`password-rules__item${check.satisfied ? " is-satisfied" : ""}`}
-            data-rule={check.key}
-            data-satisfied={check.satisfied ? "true" : "false"}
-          >
-            {check.satisfied ? (
-              <Check size={13} aria-hidden="true" />
-            ) : (
-              <X size={13} aria-hidden="true" />
-            )}
-            <span>
-              {check.label}
-              <span className="sr-only">{check.satisfied ? " — satisfied" : " — not satisfied yet"}</span>
-            </span>
-          </li>
-        ))}
-      </ul>
+    <div
+      className={`password-rules password-rules--single${complete ? " is-satisfied" : ""}`}
+      id={id}
+      role="status"
+      aria-live="polite"
+    >
+      <p className="password-rules__single">
+        {complete ? (
+          <Check size={14} aria-hidden="true" />
+        ) : (
+          <Info size={14} aria-hidden="true" />
+        )}
+        <span>{message}</span>
+      </p>
     </div>
   );
 }

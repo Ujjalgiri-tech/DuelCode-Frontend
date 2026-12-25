@@ -80,6 +80,56 @@ export function clearAuth() {
   if (typeof sessionStorage !== "undefined") sessionStorage.removeItem(USER_KEY);
 }
 
+/** Clear leftover user-scoped caches on explicit logout. */
+export function clearUserCaches() {
+  clearAuth();
+  if (typeof sessionStorage !== "undefined") {
+    try {
+      sessionStorage.removeItem("duelcode_return_to");
+      Object.keys(sessionStorage)
+        .filter((key) => key.startsWith("duelcode_cache") || key.startsWith("duelcode_user_"))
+        .forEach((key) => sessionStorage.removeItem(key));
+    } catch { /* ignore */ }
+  }
+  if (typeof localStorage !== "undefined") {
+    try {
+      Object.keys(localStorage)
+        .filter((key) => key.startsWith("duelcode_cache") || key.startsWith("duelcode_user_"))
+        .forEach((key) => localStorage.removeItem(key));
+    } catch { /* ignore */ }
+  }
+}
+
+/** Friendly fallback messages by HTTP status (never expose technical internals). */
+export const FRIENDLY_STATUS_MESSAGES = {
+  400: "Please check the information you entered and try again.",
+  401: "Please log in to continue.",
+  403: "You don't have permission to access this page.",
+  404: "We couldn't find what you're looking for.",
+  409: "This account or information already exists.",
+  422: "We couldn't complete that request. Please check your details and try again.",
+  429: "Too many requests. Please wait a moment and try again.",
+  500: "Something went wrong on our side. Please try again.",
+  502: "The service is temporarily unavailable. Please try again.",
+  503: "The service is temporarily unavailable. Please try again.",
+};
+
+/** True when a string looks like a raw technical/backend detail that users must not see. */
+export function looksTechnical(message) {
+  if (typeof message !== "string") return true;
+  return /(Exception|java\.[a-z]|org\.springframework|jakarta\.|\bsql\b|stack ?trace|\bat\s+[\w$.]+\(|\bERROR\b|hibernate|jdbc|tomcat|nullpointer|smtp|localhost:\d+|\/api\/internal)/i.test(message);
+}
+
+/** Convert a backend/network error into a safe, user-friendly message. */
+export function friendlyMessageFor(status, backendMessage) {
+  const fallback = FRIENDLY_STATUS_MESSAGES[status];
+  const safeBackend = typeof backendMessage === "string" && backendMessage.trim() && !looksTechnical(backendMessage)
+    ? backendMessage.trim()
+    : null;
+  if (status >= 500) return fallback || "Something went wrong on our side. Please try again.";
+  return safeBackend || fallback || "Something went wrong. Please try again.";
+}
+
 export function authHeaders() {
   const token = getToken();
   return token ? { Authorization: `Bearer ${token}` } : {};
@@ -101,7 +151,7 @@ http.interceptors.request.use((config) => {
   return config;
 });
 
-function normalizeError(error) {
+export function normalizeError(error) {
   if (axios.isCancel?.(error)) {
     const err = new Error("Request cancelled");
     err.cancelled = true;
@@ -110,37 +160,58 @@ function normalizeError(error) {
   if (error?.response) {
     const { status, data } = error.response;
     const body = data && typeof data === "object" ? data : null;
-    let message =
+    const rawMessage =
       (body && (body.message || body.error)) ||
       (typeof data === "string" && data) ||
       error.response.statusText ||
-      `Request failed (${status})`;
-    // Validation failures: data holds { field: message }
+      "";
+
+    // Structured validation errors: `fieldErrors` (new envelope) or legacy `data`.
     let fieldErrors = null;
-    if (body && body.success === false && body.data && typeof body.data === "object" && !Array.isArray(body.data)) {
+    if (body && body.fieldErrors && typeof body.fieldErrors === "object" && !Array.isArray(body.fieldErrors)) {
+      fieldErrors = body.fieldErrors;
+    } else if (body && body.success === false && body.data && typeof body.data === "object" && !Array.isArray(body.data)) {
       fieldErrors = body.data;
-      const first = Object.values(fieldErrors)[0];
-      if (!body.message || body.message === "Validation failed") message = first || message;
     }
-    if (status === 429) message = body?.message || "Too many requests. Please slow down.";
+    if (fieldErrors) {
+      fieldErrors = Object.fromEntries(
+        Object.entries(fieldErrors).filter(([, value]) => typeof value === "string" && value.trim() && !looksTechnical(value))
+      );
+      if (!Object.keys(fieldErrors).length) fieldErrors = null;
+    }
+
+    let message = friendlyMessageFor(status, rawMessage);
+    // For field validation errors the field message is shown beside the input;
+    // keep a simple general action when no safe generic message exists.
+    if (!looksTechnical(rawMessage) && rawMessage && status < 500) message = rawMessage;
     const err = new Error(message);
     err.status = status;
     err.payload = body;
+    err.errorCode = body?.errorCode || null;
+    err.traceId = body?.traceId || null;
     err.fieldErrors = fieldErrors;
+    // Keep the first field message for compatibility with older callers.
+    if (fieldErrors) err.firstFieldError = Object.values(fieldErrors)[0] || null;
     return err;
   }
   if (error?.request) {
+    const timedOut = error.code === "ECONNABORTED" || error.code === "ETIMEDOUT";
     const err = new Error(
-      error.code === "ECONNABORTED"
-        ? "Request timed out. The server may be busy; please retry."
-        : "Cannot reach the DuelCode server. Check your connection."
+      timedOut
+        ? "The request took too long. Check your connection and try again."
+        : "Unable to connect. Check your internet connection."
     );
     err.status = 0;
     err.networkError = true;
-    err.timeout = error.code === "ECONNABORTED";
+    err.timeout = timedOut;
     return err;
   }
-  return error instanceof Error ? error : new Error(String(error));
+  if (error instanceof Error) {
+    // Never let raw technical error text reach the UI.
+    if (looksTechnical(error.message)) error.message = "Something went wrong. Please try again.";
+    return error;
+  }
+  return new Error("Something went wrong. Please try again.");
 }
 
 http.interceptors.response.use(
@@ -197,6 +268,9 @@ export const api = {
   },
   post(path, body, params) {
     return request({ method: "POST", url: path, data: body ?? {}, params: cleanParams(params) });
+  },
+  postWithHeaders(path, body, headers) {
+    return request({ method: "POST", url: path, data: body ?? {}, headers: headers || {} });
   },
   postForm(path, formData, onUploadProgress) {
     return request({ method: "POST", url: path, data: formData, onUploadProgress });

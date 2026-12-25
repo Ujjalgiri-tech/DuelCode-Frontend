@@ -35,6 +35,8 @@ vi.mock('../services/codeService', () => ({
     languages: vi.fn(async () => ({ data: mockLanguages })),
     run: vi.fn(),
     submit: vi.fn(),
+    debug: vi.fn(async () => ({ data: null })),
+    guestDebug: vi.fn(async () => ({ data: null })),
   },
 }));
 vi.mock('../services/userService', () => ({
@@ -77,14 +79,18 @@ describe('QuestionDetail', () => {
     expect(screen.queryByText(/hardcoded success/i)).not.toBeInTheDocument();
   });
 
-  it('Submit Solution displays actual test results', async () => {
-    codeService.submit.mockResolvedValue({ data: { verdict: 'WRONG_ANSWER', passedTestCases: 2, totalTestCases: 5, executionTime: 0.02, memoryUsed: 2048 } });
+  it('Submit Solution shows only the safe verdict and hides test counts/details', async () => {
+    codeService.submit.mockResolvedValue({
+      data: { verdict: 'WRONG_ANSWER', passedTestCases: 2, totalTestCases: 5, executionTime: 0.02, memoryUsed: 2048 },
+    });
     renderPage();
     await screen.findByText('Test Question');
     fireEvent.click(screen.getByRole('button', { name: /Submit Solution/i }));
     await waitFor(() => expect(codeService.submit).toHaveBeenCalled());
-    expect(await screen.findByText('Wrong Answer')).toBeInTheDocument();
-    expect(await screen.findByText('2/5')).toBeInTheDocument();
+    expect((await screen.findAllByText('Wrong Answer')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText(/Your solution did not produce the expected result/i)).length).toBeGreaterThan(0);
+    expect(screen.queryByText('2/5')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Hidden Test Case/i)).not.toBeInTheDocument();
     expect(screen.queryByText('WRONG_ANSWER')).not.toBeInTheDocument();
   });
 

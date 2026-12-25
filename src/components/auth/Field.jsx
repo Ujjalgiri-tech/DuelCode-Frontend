@@ -37,7 +37,7 @@ export function Field({
         data-auth-autofocus={autoFocus ? "true" : undefined}
       />
       {error && (
-        <p className="auth-modal__field-error" id={errorId}>
+        <p className="auth-modal__field-error dc-field-error" id={errorId} role="alert">
           {error}
         </p>
       )}

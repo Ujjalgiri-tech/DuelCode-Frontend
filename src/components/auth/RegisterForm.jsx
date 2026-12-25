@@ -9,7 +9,7 @@ import { Field } from "./Field";
 import { PasswordInput } from "./PasswordInput";
 import { PasswordRequirements } from "./PasswordRequirements";
 import { GoogleIcon } from "./GoogleIcon";
-import { isPasswordValid, PASSWORD_MESSAGE } from "../../utils/passwordPolicy";
+import { getFirstPasswordError } from "../../utils/passwordPolicy";
 import {
   isValidUsername,
   USERNAME_MESSAGE,
@@ -54,7 +54,10 @@ export function RegisterForm() {
     else if (!isValidEmail(email)) e.email = "Enter a valid email";
 
     if (!form.password) e.password = "Password is required";
-    else if (!isPasswordValid(form.password)) e.password = PASSWORD_MESSAGE;
+    else {
+      const passwordError = getFirstPasswordError(form.password);
+      if (passwordError) e.password = passwordError;
+    }
 
     if (!form.confirmPassword) e.confirmPassword = "Please confirm your password";
     else if (form.password !== form.confirmPassword) e.confirmPassword = "Passwords do not match";
@@ -88,7 +91,10 @@ export function RegisterForm() {
       const mapped = { ...fieldErrors };
       if (mapped.emailOrUsername) mapped.email = mapped.emailOrUsername;
       setErrors(mapped);
-      setServerError(err.message || "Registration failed. Please check your details and try again.");
+      // Show a general alert only when the error is not already attached to a field.
+      if (!Object.keys(mapped).length) {
+        setServerError(err.message || "Registration failed. Please check your details and try again.");
+      }
     } finally {
       setLoading(false);
     }
@@ -125,7 +131,6 @@ export function RegisterForm() {
         value={form.username}
         onChange={handleChange}
         error={errors.username}
-        maxLength={10}
       />
 
       <Field
@@ -146,11 +151,10 @@ export function RegisterForm() {
         name="password"
         label="Password"
         autoComplete="new-password"
-        placeholder="8–14 chars, upper, lower, number, symbol"
+        placeholder="At least 8 characters"
         value={form.password}
         onChange={handleChange}
         error={errors.password}
-        maxLength={14}
         required
       />
       <PasswordRequirements password={form.password} id="auth-register-password-requirements" />
@@ -164,7 +168,6 @@ export function RegisterForm() {
         value={form.confirmPassword}
         onChange={handleChange}
         error={errors.confirmPassword}
-        maxLength={14}
         required
       />
 

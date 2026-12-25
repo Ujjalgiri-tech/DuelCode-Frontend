@@ -180,7 +180,7 @@ export function ProblemPanel({ problem, testCases = [], problemId, historyKey = 
         {tab === "hints" && (
           <div className="space-y-3">
             <div className="flex items-center gap-2 text-xs font-semibold text-text-h">
-              <Lightbulb size={14} className="text-amber-300" /> Hints
+              <Lightbulb size={14} className="text-[color:var(--warning)]" /> Hints
             </div>
             <ul className="list-disc space-y-2 pl-5 text-sm text-sub">
               <li>Read the input and output format carefully before you start coding.</li>

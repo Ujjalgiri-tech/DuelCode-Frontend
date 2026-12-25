@@ -38,7 +38,7 @@ const STATUS_META = {
   },
   MASTERED: {
     label: "Mastered",
-    badge: "bg-amber-500/15 text-amber-300 border-amber-500/30",
+    badge: "bg-amber-500/15 text-[color:var(--warning)] border-amber-500/30",
     card: "border-amber-400/60 bg-surface",
     circle: "bg-amber-400 text-slate-950 border-amber-300",
     action: "Review Level",
@@ -47,7 +47,7 @@ const STATUS_META = {
 
 const DIFFICULTY_META = {
   EASY: "bg-emerald-500/15 text-emerald-300",
-  MEDIUM: "bg-amber-500/15 text-amber-300",
+  MEDIUM: "bg-amber-500/15 text-[color:var(--warning)]",
   HARD: "bg-rose-500/15 text-rose-300",
 };
 
@@ -153,7 +153,7 @@ export default function LevelsPage() {
         </div>
         <div className="rounded-xl border border-border bg-surface p-4">
           <p className="text-xs text-quiet">Total XP earned</p>
-          <p className="mt-1 text-2xl font-extrabold text-amber-300">{totalXp}</p>
+          <p className="mt-1 text-2xl font-extrabold text-[color:var(--warning)]">{totalXp}</p>
         </div>
         <div className="rounded-xl border border-border bg-surface p-4">
           <p className="text-xs text-quiet">Current level</p>
@@ -237,7 +237,7 @@ export default function LevelsPage() {
                 </div>
 
                 <div className="mt-3 flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1 text-xs font-bold text-amber-300">
+                  <span className="inline-flex items-center gap-1 text-xs font-bold text-[color:var(--warning)]">
                     <Icon name="sparkle" size={14} /> +{level.xpReward} XP
                   </span>
                   <div className="flex items-center gap-1" aria-label={`${level.stars} of 3 stars`}>

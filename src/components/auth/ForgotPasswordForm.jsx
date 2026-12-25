@@ -6,7 +6,7 @@ import { Spinner } from "../common/Spinner";
 import { Field } from "./Field";
 import { PasswordInput } from "./PasswordInput";
 import { PasswordRequirements } from "./PasswordRequirements";
-import { isPasswordValid, PASSWORD_MESSAGE } from "../../utils/passwordPolicy";
+import { getFirstPasswordError } from "../../utils/passwordPolicy";
 
 const RESEND_COOLDOWN_SECONDS = 60;
 
@@ -86,7 +86,10 @@ export function ForgotPasswordForm() {
     const errs = {};
     if (!/^\d{6}$/.test(otp.trim())) errs.otp = "Enter the 6-digit reset code";
     if (!newPassword) errs.newPassword = "New password is required";
-    else if (!isPasswordValid(newPassword)) errs.newPassword = PASSWORD_MESSAGE;
+    else {
+      const passwordError = getFirstPasswordError(newPassword);
+      if (passwordError) errs.newPassword = passwordError;
+    }
     if (!confirmNewPassword) errs.confirmNewPassword = "Please confirm your new password";
     else if (newPassword !== confirmNewPassword) errs.confirmNewPassword = "Passwords do not match";
     setErrors(errs);
@@ -105,7 +108,7 @@ export function ForgotPasswordForm() {
     } catch (err) {
       const serverFields = err.fieldErrors || {};
       if (Object.keys(serverFields).length) setErrors(serverFields);
-      setServerError(err.message || "Password reset failed. Please try again.");
+      else setServerError(err.message || "Password reset failed. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -171,11 +174,10 @@ export function ForgotPasswordForm() {
           name="newPassword"
           label="New password"
           autoComplete="new-password"
-          placeholder="8–14 chars, upper, lower, number, symbol"
+          placeholder="At least 8 characters"
           value={newPassword}
           onChange={(e) => { setNewPassword(e.target.value); clearStatus(); }}
           error={errors.newPassword}
-          maxLength={14}
           required
         />
         <PasswordRequirements password={newPassword} id="auth-reset-password-requirements" />

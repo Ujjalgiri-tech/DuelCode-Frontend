@@ -1,12 +1,13 @@
 import { lazy, Suspense, useEffect } from "react";
-import { createBrowserRouter, RouterProvider, Navigate, Outlet } from "react-router-dom";
-import { useAuth } from "../context/AuthContext";
+import { createBrowserRouter, RouterProvider, Outlet } from "react-router-dom";
 import { useAuthModal } from "../context/useAuthModal";
 import { AuthModal } from "../components/auth/AuthModal";
 import LevelsPage from "../pages/Levels/LevelsPage";
 import LevelDetailPage from "../pages/LevelDetail/LevelDetailPage";
 import LandingPage from "../pages/Landing/Landing";
 import { Loading } from "../components/common/Spinner";
+import { BrandLink } from "../components/common/BrandLink";
+import { ThemeToggle } from "../components/common/ThemeToggle";
 
 const LevelOnePage = lazy(() => import("../pages/LevelOne/LevelOnePage"));
 const ChallengeArenaPage = lazy(() => import("../pages/Challenge/ChallengeArena"));
@@ -33,8 +34,12 @@ import AdminChallengesPage from "../pages/Admin/AdminChallenges";
 import AdminAdvertisementPage from "../pages/Admin/AdminAdvertisement";
 import AdminRevenuePage from "../pages/Admin/AdminRevenue";
 import AdminSettingsPage from "../pages/Admin/AdminSettings";
-import { ProtectedRoute } from "../components/layout/ProtectedRoute";
-import { AdminLayout } from "../components/admin/AdminLayout";
+import {
+  ProtectedRoute,
+  AdminRoute,
+  GuestRoute,
+  UserHomeGuard,
+} from "../components/layout/ProtectedRoute";
 import Layout from "../components/layout/Layout";
 
 export function AppRoutes() {
@@ -43,11 +48,7 @@ export function AppRoutes() {
 
 /**
  * Root layout INSIDE the router context.
- *
- * AuthModal must live here (not as a sibling of RouterProvider in App.jsx):
- * its forms call useNavigate(), which throws "useNavigate() may be used only
- * in the context of a <Router>" when rendered outside RouterProvider — that
- * crash unmounted the entire app the moment the modal opened.
+ * AuthModal lives here because its forms call useNavigate().
  */
 function RootLayout() {
   return (
@@ -58,19 +59,6 @@ function RootLayout() {
   );
 }
 
-function RequireAdmin({ children, activeKey }) {
-  const { isAdmin, loading, user } = useAuth();
-  const { openLogin } = useAuthModal();
-  const needsLogin = !loading && !user;
-
-  useEffect(() => { if (needsLogin) openLogin(); }, [needsLogin, openLogin]);
-
-  if (loading) return null;
-  if (!user) return null; // shared auth modal is open; no navigation
-  if (!isAdmin) return <Navigate to="/dashboard" replace />;
-  return <AdminLayout activeKey={activeKey}>{children}</AdminLayout>;
-}
-
 function ProtectedLayout({ children }) {
   return (
     <ProtectedRoute>
@@ -79,11 +67,19 @@ function ProtectedLayout({ children }) {
   );
 }
 
+function HomeProtectedLayout({ children }) {
+  return (
+    <ProtectedRoute>
+      <Layout>
+        <UserHomeGuard>{children}</UserHomeGuard>
+      </Layout>
+    </ProtectedRoute>
+  );
+}
+
 /**
- * Legacy inbound links to the removed standalone auth pages.
- * They render the current landing page and open the shared modal
- * instead of showing a separate full-page login / register screen.
- * No navigation occurs when opening the modal.
+ * Legacy inbound links to standalone auth pages.
+ * They render the landing page and open the shared modal instead.
  */
 function LegacyAuthRoute({ mode }) {
   const { openLogin, openRegister } = useAuthModal();
@@ -115,8 +111,8 @@ const router = createBrowserRouter([
           </Suspense>
         ),
       },
-      { path: "/login", element: <LegacyAuthRoute mode="login" /> },
-      { path: "/register", element: <LegacyAuthRoute mode="register" /> },
+      { path: "/login", element: <GuestRoute><LegacyAuthRoute mode="login" /></GuestRoute> },
+      { path: "/register", element: <GuestRoute><LegacyAuthRoute mode="register" /></GuestRoute> },
       { path: "/auth/callback", element: <OAuthCallbackPage /> },
       { path: "/auth/error", element: <OAuthCallbackPage /> },
       { path: "/auth/otp-login", element: <EmailOtpLoginPage /> },
@@ -138,25 +134,51 @@ const router = createBrowserRouter([
       { path: "/levels/:level", element: <ProtectedLayout><LevelDetailPage /></ProtectedLayout> },
       { path: "/settings", element: <ProtectedLayout><SettingsPage /></ProtectedLayout> },
 
-      { path: "/admin", element: <RequireAdmin activeKey="dashboard"><AdminDashboardPage /></RequireAdmin> },
-      { path: "/admin/questions", element: <RequireAdmin activeKey="questions"><AdminQuestionsPage /></RequireAdmin> },
-      { path: "/admin/advertisement", element: <RequireAdmin activeKey="advertisement"><AdminAdvertisementPage /></RequireAdmin> },
-      { path: "/admin/revenue", element: <RequireAdmin activeKey="revenue"><AdminRevenuePage /></RequireAdmin> },
-      { path: "/admin/users", element: <RequireAdmin activeKey="users"><AdminUsersPage /></RequireAdmin> },
-      { path: "/admin/challenges", element: <RequireAdmin activeKey="challenges"><AdminChallengesPage /></RequireAdmin> },
-      { path: "/admin/settings", element: <RequireAdmin activeKey="settings"><AdminSettingsPage /></RequireAdmin> },
+      // Canonical username-scoped user routes. The guard verifies the URL
+      // username against the authenticated account and routes inside still
+      // use the existing canonical paths for links and API calls.
+      { path: "/home/:username/dashboard", element: <HomeProtectedLayout><DashboardPage /></HomeProtectedLayout> },
+      { path: "/home/:username/learning", element: <HomeProtectedLayout><MyLearningPage /></HomeProtectedLayout> },
+      { path: "/home/:username/progress", element: <HomeProtectedLayout><MyProgressPage /></HomeProtectedLayout> },
+      { path: "/home/:username/analytics", element: <HomeProtectedLayout><SkillAnalyticsPage /></HomeProtectedLayout> },
+      { path: "/home/:username/questions", element: <HomeProtectedLayout><QuestionsPage /></HomeProtectedLayout> },
+      { path: "/home/:username/questions/:id", element: <HomeProtectedLayout><QuestionDetailPage /></HomeProtectedLayout> },
+      { path: "/home/:username/solved", element: <HomeProtectedLayout><SolvedPage /></HomeProtectedLayout> },
+      { path: "/home/:username/submissions", element: <HomeProtectedLayout><SubmissionsPage /></HomeProtectedLayout> },
+      { path: "/home/:username/profile", element: <HomeProtectedLayout><ProfilePage /></HomeProtectedLayout> },
+      { path: "/home/:username/leaderboard", element: <HomeProtectedLayout><LeaderboardPage /></HomeProtectedLayout> },
+      { path: "/home/:username/challenges", element: <HomeProtectedLayout><ChallengesPage /></HomeProtectedLayout> },
+      { path: "/home/:username/challenges/:id", element: <HomeProtectedLayout><ChallengeRoomPage /></HomeProtectedLayout> },
+      { path: "/home/:username/levels", element: <HomeProtectedLayout><LevelsPage /></HomeProtectedLayout> },
+      { path: "/home/:username/levels/:level", element: <HomeProtectedLayout><LevelDetailPage /></HomeProtectedLayout> },
+      { path: "/home/:username/settings", element: <HomeProtectedLayout><SettingsPage /></HomeProtectedLayout> },
 
-      { path: "*", element: <ProtectedLayout><NotFound /></ProtectedLayout> },
+      { path: "/admin", element: <AdminRoute activeKey="dashboard"><AdminDashboardPage /></AdminRoute> },
+      { path: "/admin/questions", element: <AdminRoute activeKey="questions"><AdminQuestionsPage /></AdminRoute> },
+      { path: "/admin/advertisement", element: <AdminRoute activeKey="advertisement"><AdminAdvertisementPage /></AdminRoute> },
+      { path: "/admin/revenue", element: <AdminRoute activeKey="revenue"><AdminRevenuePage /></AdminRoute> },
+      { path: "/admin/users", element: <AdminRoute activeKey="users"><AdminUsersPage /></AdminRoute> },
+      { path: "/admin/challenges", element: <AdminRoute activeKey="challenges"><AdminChallengesPage /></AdminRoute> },
+      { path: "/admin/settings", element: <AdminRoute activeKey="settings"><AdminSettingsPage /></AdminRoute> },
+
+      { path: "*", element: <NotFound /> },
     ],
   },
 ]);
 
 function NotFound() {
   return (
-    <div className="p-8 text-center">
-      <h1 className="text-2xl font-bold text-text-h mb-2">Page not found</h1>
-      <p className="text-sm text-sub mb-4">That page doesn't exist.</p>
-      <a href="/dashboard" className="text-accent hover:underline">Back to dashboard</a>
+    <div className="dc-not-found">
+      <div className="dc-access-denied__top">
+        <BrandLink />
+        <ThemeToggle />
+      </div>
+      <div className="dc-access-denied__card">
+        <span className="dc-not-found__code" aria-hidden="true">404</span>
+        <h1>Page not found</h1>
+        <p>We couldn't find what you're looking for. That page doesn't exist.</p>
+        <a href="/" className="btn primary">Back to home</a>
+      </div>
     </div>
   );
 }
