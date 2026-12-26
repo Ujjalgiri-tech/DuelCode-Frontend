@@ -81,7 +81,7 @@ export default function EmailChangeSection() {
               onChange={(e) => { setNewEmail(e.target.value); setEmailError(""); setServerError(""); }}
               maxLength={255}
             />
-            {emailError && <p className="text-xs text-red-400 mt-1" role="alert">{emailError}</p>}
+            {emailError && <p className="text-xs text-danger mt-1" role="alert">{emailError}</p>}
           </div>
           <p className="text-xs text-quiet">Current email: <strong>{user?.email}</strong></p>
           <Button type="submit" loading={loading}>Send verification code</Button>

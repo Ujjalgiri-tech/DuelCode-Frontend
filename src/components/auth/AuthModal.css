@@ -345,6 +345,34 @@
   cursor: not-allowed;
   transform: none;
 }
+.auth-modal__submit--secondary {
+  background: var(--surface, #ffffff);
+  color: var(--text-h, #101828);
+  border-color: var(--border, #dfe4ec);
+  box-shadow: none;
+}
+.auth-modal__submit--secondary:hover:not(:disabled) {
+  background: var(--muted, #eef2f8);
+  border-color: var(--auth-primary);
+}
+.auth-modal__link:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  text-decoration: none;
+}
+.auth-modal__close:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.auth-modal__success {
+  color: var(--success, #047857);
+  border-color: color-mix(in srgb, var(--success, #10b981) 35%, var(--border));
+  background: var(--success-soft, color-mix(in srgb, #10b981 10%, transparent));
+}
+[data-theme="light"] .auth-modal__success,
+.light .auth-modal__success { color: #065f46; }
+.auth-modal__notice .dc-spin,
+.auth-modal__notice svg { flex: 0 0 auto; }
 
 /* ---------- error / notice ---------- */
 .auth-modal__error {

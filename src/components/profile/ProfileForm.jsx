@@ -15,7 +15,7 @@ const ALLOWED_EXT = /\.(jpe?g|png|webp)$/i;
 
 function FieldError({ message }) {
   if (!message) return null;
-  return <p className="text-xs text-red-400 mt-1" role="alert">{message}</p>;
+  return <p className="text-xs text-danger mt-1" role="alert">{message}</p>;
 }
 
 /**

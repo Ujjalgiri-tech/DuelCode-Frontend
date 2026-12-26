@@ -51,9 +51,15 @@ export const authService = {
     return persistAuth(unwrap(res));
   },
 
-  /** POST /api/auth/forgot-password {email} → sends reset OTP if account exists */
+  /** POST /api/auth/forgot-password {email} → returns tracked OTP delivery status */
   async forgotPassword(payload) {
     const res = await api.post("/api/auth/forgot-password", payload);
+    return unwrap(res);
+  },
+
+  /** GET /api/auth/otp-delivery/{requestId} → ACCEPTED | PROCESSING | SENT | FAILED */
+  async otpDeliveryStatus(requestId) {
+    const res = await api.get(`/api/auth/otp-delivery/${encodeURIComponent(requestId)}`);
     return unwrap(res);
   },
 

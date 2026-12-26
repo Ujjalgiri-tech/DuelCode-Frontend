@@ -8,7 +8,7 @@ import { LogoutPopup } from "../common/LogoutPopup";
 
 const LEARNING_ITEMS = [
   { key: "dashboard", label: "Dashboard", href: "/dashboard", icon: "dashboard" },
-  { key: "levels", label: "Levels", href: "/levels", icon: "science" },
+  { key: "levels", label: "Modules", href: "/levels", icon: "science" },
   { key: "progress", label: "My Progress", href: "/progress", icon: "trend" },
   { key: "analytics", label: "Skill Analytics", href: "/analytics", icon: "chart" },
   { key: "challenges", label: "Challenges", href: "/challenges", icon: "swords" },

@@ -3,6 +3,7 @@ import { createBrowserRouter, RouterProvider, Outlet } from "react-router-dom";
 import { useAuthModal } from "../context/useAuthModal";
 import { AuthModal } from "../components/auth/AuthModal";
 import LevelsPage from "../pages/Levels/LevelsPage";
+import ModuleDetailPage from "../pages/Levels/ModuleDetailPage";
 import LevelDetailPage from "../pages/LevelDetail/LevelDetailPage";
 import LandingPage from "../pages/Landing/Landing";
 import { Loading } from "../components/common/Spinner";
@@ -131,6 +132,7 @@ const router = createBrowserRouter([
       { path: "/challenges", element: <ProtectedLayout><ChallengesPage /></ProtectedLayout> },
       { path: "/challenges/:id", element: <ProtectedLayout><ChallengeRoomPage /></ProtectedLayout> },
       { path: "/levels", element: <ProtectedLayout><LevelsPage /></ProtectedLayout> },
+      { path: "/levels/module/:moduleId", element: <ProtectedLayout><ModuleDetailPage /></ProtectedLayout> },
       { path: "/levels/:level", element: <ProtectedLayout><LevelDetailPage /></ProtectedLayout> },
       { path: "/settings", element: <ProtectedLayout><SettingsPage /></ProtectedLayout> },
 
@@ -150,6 +152,7 @@ const router = createBrowserRouter([
       { path: "/home/:username/challenges", element: <HomeProtectedLayout><ChallengesPage /></HomeProtectedLayout> },
       { path: "/home/:username/challenges/:id", element: <HomeProtectedLayout><ChallengeRoomPage /></HomeProtectedLayout> },
       { path: "/home/:username/levels", element: <HomeProtectedLayout><LevelsPage /></HomeProtectedLayout> },
+      { path: "/home/:username/levels/module/:moduleId", element: <HomeProtectedLayout><ModuleDetailPage /></HomeProtectedLayout> },
       { path: "/home/:username/levels/:level", element: <HomeProtectedLayout><LevelDetailPage /></HomeProtectedLayout> },
       { path: "/home/:username/settings", element: <HomeProtectedLayout><SettingsPage /></HomeProtectedLayout> },
 

@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useParams, Link } from "react-router-dom";
-import { LockKeyhole, LogIn, UserPlus } from "lucide-react";
+import { useParams, Link, useLocation } from "react-router-dom";
+import { ArrowRight, CheckCircle2, Loader2, LockKeyhole, LogIn, Sparkles, UserPlus } from "lucide-react";
 import * as apiModule from "../../services/api";
 import { questionService } from "../../services/questionService";
 import { codeService } from "../../services/codeService";
+import { moduleService } from "../../services/moduleService";
 import { userService } from "../../services/userService";
 import * as AuthContextModule from "../../context/AuthContext";
 import * as AuthModalModule from "../../context/useAuthModal";
@@ -17,7 +18,9 @@ import { ProblemPanel } from "./components/ProblemPanel";
 import { CodeWorkspace } from "./components/CodeWorkspace";
 import { ExecutionPanel } from "./components/ExecutionPanel";
 import { DebugSuggestionCard } from "./components/DebugSuggestionCard";
+import { SequentialAiPanel } from "./components/SequentialAiPanel";
 import { useCodingTimer } from "./useCodingTimer";
+import "../Levels/Modules.css";
 
 const PREF_KEY = "duelcode_preferred_language";
 const SPLIT_KEY = "duelcode_practice_split_pct";
@@ -84,8 +87,11 @@ function readSplit() {
  * auth flow, stores the draft in sessionStorage, and restores code/language
  * after login, registration or OTP verification.
  */
-export default function PracticePage({ levelOne = false }) {
-  const { id } = useParams();
+export default function PracticePage({ levelOne = false, moduleMode = false }) {
+  const { id, moduleId } = useParams();
+  const location = useLocation();
+  const sequential = moduleMode && !levelOne;
+  const fromModule = !levelOne ? (location.state?.fromModule || null) : null;
   const auth = readOptionalAuth();
   const authModal = readOptionalAuthModal();
   const authUser = auth?.user ?? safeUser();
@@ -116,6 +122,10 @@ export default function PracticePage({ levelOne = false }) {
   const [debugLoading, setDebugLoading] = useState(false);
   const [debugError, setDebugError] = useState(null);
   const [lastRunOutput, setLastRunOutput] = useState("");
+  const [seqSession, setSeqSession] = useState(null);
+  const [seqError, setSeqError] = useState(null);
+  const [nextLoading, setNextLoading] = useState(false);
+  const nextInFlightRef = useRef(false);
   const [desktop, setDesktop] = useState(() => {
     if (typeof window === "undefined" || typeof window.matchMedia !== "function") return true;
     return window.matchMedia("(min-width: 1024px)").matches;
@@ -146,11 +156,13 @@ export default function PracticePage({ levelOne = false }) {
   const langKey = (languageKey || supportedLangs[0]?.canonicalKey || languages[0]?.canonicalKey || "PYTHON").toUpperCase();
   const currentCode = drafts[langKey] !== undefined ? drafts[langKey] : starterFor(langKey);
   const busy = runLoading || submitLoading;
+  const seqNextUnlocked = !!(
+    sequential && seqSession && !seqSession.moduleCompleted &&
+    (seqSession.canAdvance || seqSession.currentAccepted || seqSession.runVerified)
+  );
 
   // ---------- data loading ----------
-  const loadProblem = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const resetWorkspaceForNewQuestion = useCallback(() => {
     restoredRef.current = false;
     setRestoredNotice(false);
     setShowAuthPrompt(false);
@@ -158,33 +170,23 @@ export default function PracticePage({ levelOne = false }) {
     setDebugError(null);
     setDebugLoading(false);
     setLastRunOutput("");
+    setResult(null);
+    setDrafts({});
+    setHistoryKey((k) => k + 1);
+    // Always start a new problem with an intentional empty custom input.
+    // Sample inputs are only loaded when the user explicitly clicks a sample.
+    setCustomInput("");
+  }, []);
+
+  const loadQuestionForId = useCallback(async (problemId) => {
+    setError(null);
+    resetWorkspaceForNewQuestion();
     try {
-      if (levelOne) {
-        const res = await questionService.levelOne();
-        const data = unwrapRes(res) || {};
-        const nextProblem = data.problem || null;
-        if (!nextProblem) throw new Error("Level 1 problem is not available yet.");
-        setProblem(nextProblem);
-        setResult(null);
-        setDrafts({});
-        setHistoryKey((k) => k + 1);
-        const samples = Array.isArray(data.sampleTestCases)
-          ? data.sampleTestCases.filter((tc) => tc.isSample !== false)
-          : [];
-        setSampleTestCases(samples);
-        if (samples.length > 0) {
-          setCustomInput(samples[0].input || "");
-        }
-        return;
-      }
-      const pRes = await questionService.get(id);
+      const pRes = await questionService.get(problemId);
       const data = unwrapRes(pRes);
       setProblem(data);
-      setResult(null);
-      setDrafts({});
-      setHistoryKey((k) => k + 1);
       try {
-        const tcRes = await questionService.sampleTestCases(id);
+        const tcRes = await questionService.sampleTestCases(problemId);
         const list = unwrapRes(tcRes) || [];
         setSampleTestCases(Array.isArray(list) ? list.filter((t) => t.isSample) : []);
       } catch {
@@ -192,17 +194,74 @@ export default function PracticePage({ levelOne = false }) {
       }
     } catch (e) {
       setProblem(null);
-      setError(e.message || "Could not load this problem.");
+      setError(e?.message || "Could not load this problem.");
+    }
+  }, [resetWorkspaceForNewQuestion]);
+
+  // Starts or resumes the backend-owned sequential session; the backend chooses
+  // the current question and returns no question list.
+  const loadSequentialSession = useCallback(async () => {
+    if (!sequential) return;
+    setLoading(true);
+    setError(null);
+    setSeqError(null);
+    resetWorkspaceForNewQuestion();
+    try {
+      const res = await moduleService.startSession(moduleId);
+      const session = unwrapRes(res) || null;
+      setSeqSession(session);
+      if (session?.currentProblemId) {
+        await loadQuestionForId(session.currentProblemId);
+      } else {
+        setProblem(null);
+      }
+    } catch (e) {
+      setSeqSession(null);
+      setProblem(null);
+      setError(e?.message || "Could not start this learning session.");
     } finally {
       setLoading(false);
     }
-  }, [id, levelOne]);
+  }, [sequential, moduleId, loadQuestionForId, resetWorkspaceForNewQuestion]);
 
-  useEffect(() => { loadProblem(); }, [loadProblem]);
+  const loadProblem = useCallback(async () => {
+    if (sequential) return;
+    setLoading(true);
+    setError(null);
+    resetWorkspaceForNewQuestion();
+    try {
+      if (levelOne) {
+        const res = await questionService.levelOne();
+        const data = unwrapRes(res) || {};
+        const nextProblem = data.problem || null;
+        if (!nextProblem) throw new Error("Level 1 problem is not available yet.");
+        setProblem(nextProblem);
+        const samples = Array.isArray(data.sampleTestCases)
+          ? data.sampleTestCases.filter((tc) => tc.isSample !== false)
+          : [];
+        setSampleTestCases(samples);
+        return;
+      }
+      await loadQuestionForId(id);
+    } catch (e) {
+      setProblem(null);
+      setError(e?.message || "Could not load this problem.");
+    } finally {
+      setLoading(false);
+    }
+  }, [id, levelOne, sequential, loadQuestionForId, resetWorkspaceForNewQuestion]);
 
   useEffect(() => {
-    setBookmarked(readBookmarks().map(String).includes(String(id)));
-  }, [id]);
+    if (!sequential) loadProblem();
+  }, [loadProblem, sequential]);
+
+  useEffect(() => {
+    if (sequential) loadSequentialSession();
+  }, [loadSequentialSession, sequential]);
+
+  useEffect(() => {
+    setBookmarked(readBookmarks().map(String).includes(String(problemKey)));
+  }, [problemKey]);
 
   useEffect(() => {
     if (typeof window === "undefined" || typeof window.matchMedia !== "function") return undefined;
@@ -427,6 +486,18 @@ export default function PracticePage({ levelOne = false }) {
     timer.onEdit();
   };
 
+  const refreshSequentialSession = async (patch) => {
+    if (!sequential) return;
+    setSeqSession((prev) => (prev ? { ...prev, ...patch } : prev));
+    try {
+      const latestRes = await moduleService.startSession(moduleId);
+      const latest = unwrapRes(latestRes) || null;
+      if (latest) setSeqSession(latest);
+    } catch {
+      // Keep the local unlock visible; the backend still verifies it on Next.
+    }
+  };
+
   const handleRun = async () => {
     if (!problem || !langKey || busy || !String(currentCode || "").trim()) return;
     if (guestWorkspace) persistGuestDraft();
@@ -441,6 +512,7 @@ export default function PracticePage({ levelOne = false }) {
         sourceCode: currentCode,
         language: langKey,
         input: submittedInput,
+        ...(sequential && problem?.id != null ? { problemId: problem.id } : {}),
       };
       const res = guestWorkspace
         ? await codeService.guestRun(payload)
@@ -448,6 +520,12 @@ export default function PracticePage({ levelOne = false }) {
       const data = unwrapRes(res) || {};
       setResult({ type: "run", data });
       if (data.stdout != null) setLastRunOutput(String(data.stdout));
+      if (sequential && data.matchesExpectedOutput === true && seqSession?.currentProblemId === problem.id) {
+        await refreshSequentialSession({
+          runVerified: true,
+          canAdvance: !seqSession.moduleCompleted,
+        });
+      }
       if (data.success === false) {
         const verdict = runVerdictFor(data);
         if (verdict) {
@@ -490,9 +568,26 @@ export default function PracticePage({ levelOne = false }) {
         language: langKey,
       });
       const data = unwrapRes(res) || {};
-      timer.markSubmit(data.verdict === "ACCEPTED");
+      const submitAccepted = data.verdict === "ACCEPTED";
+      timer.markSubmit(submitAccepted);
       setResult({ type: "submit", data });
       setHistoryKey((k) => k + 1);
+      // Sequential module session: an ACCEPTED submission unlocks Next. A failed
+      // submission clears a Run-only unlock so Next stays locked until a correct attempt.
+      if (sequential && seqSession?.currentProblemId === problem.id) {
+        if (submitAccepted) {
+          await refreshSequentialSession({
+            currentAccepted: true,
+            runVerified: false,
+            canAdvance: !seqSession.moduleCompleted,
+          });
+        } else {
+          await refreshSequentialSession({
+            runVerified: false,
+            canAdvance: !!(seqSession.currentAccepted && !seqSession.moduleCompleted),
+          });
+        }
+      }
       if (levelOne && data.verdict === "ACCEPTED") {
         clearGuestDraft();
         setRestoredNotice(false);
@@ -511,8 +606,41 @@ export default function PracticePage({ levelOne = false }) {
     } catch (err) {
       timer.markSubmit(false);
       setResult({ type: "submit", error: err.message || "Submit failed. Please try again." });
+      if (sequential && seqSession?.currentProblemId === problem.id) {
+        setSeqSession((prev) => (prev ? {
+          ...prev,
+          runVerified: false,
+          canAdvance: !!(prev.currentAccepted && !prev.moduleCompleted),
+        } : prev));
+      }
     } finally {
       setSubmitLoading(false);
+    }
+  };
+
+  const handleNextQuestion = async () => {
+    if (!sequential || !seqSession?.currentProblemId || !seqNextUnlocked) return;
+    if (nextInFlightRef.current) return;
+    nextInFlightRef.current = true;
+    setNextLoading(true);
+    setSeqError(null);
+    try {
+      const res = await moduleService.nextQuestion(moduleId, seqSession.currentProblemId);
+      const next = unwrapRes(res) || null;
+      if (!next) throw new Error("Could not load the next challenge. Please try again.");
+      setSeqSession(next);
+      if (next.currentProblemId) {
+        await loadQuestionForId(next.currentProblemId);
+      } else {
+        resetWorkspaceForNewQuestion();
+        setProblem(null);
+      }
+      window.scrollTo?.({ top: 0, behavior: "smooth" });
+    } catch (e) {
+      setSeqError(e?.message || "Could not load the next challenge. Please try again.");
+    } finally {
+      nextInFlightRef.current = false;
+      setNextLoading(false);
     }
   };
 
@@ -540,18 +668,36 @@ export default function PracticePage({ levelOne = false }) {
   };
 
   // ---------- render ----------
-  if (loading) return <Loading message={levelOne ? "Loading Level 1..." : "Loading problem..."} />;
+  if (loading) {
+    return <Loading message={sequential ? "Starting your learning session..." : levelOne ? "Loading Level 1..." : "Loading problem..."} />;
+  }
   if (error && !problem) {
     return (
       <div className="space-y-4">
-        <Link to={levelOne ? "/" : "/questions"} className="text-sm text-sub hover:text-accent">
-          ← {levelOne ? "Back to home" : "Back to problems"}
+        <Link to={sequential ? "/levels" : levelOne ? "/" : "/questions"} className="text-sm text-sub hover:text-accent">
+          ← {sequential ? "Back to modules" : levelOne ? "Back to home" : "Back to problems"}
         </Link>
         <EmptyState
-          title="Could not load this problem"
+          title={sequential ? "Could not start this learning session" : "Could not load this problem"}
           description={error}
-          action={<Button variant="outline" onClick={loadProblem}>Retry</Button>}
+          action={<Button variant="outline" onClick={sequential ? loadSequentialSession : loadProblem}>Retry</Button>}
         />
+      </div>
+    );
+  }
+  if (sequential && !problem) {
+    const s = seqSession;
+    return (
+      <div className="dc-modules-page space-y-4">
+        <Link to="/levels" className="dc-back-link">← Back to Modules</Link>
+        <section className="dc-next-section" role="status">
+          <h1 className="dc-modules-title">{s?.moduleDisplayName || s?.moduleName || "Learning Module"}</h1>
+          <p className="dc-next-hint">
+            {s?.message || s?.reason || "No question is assigned right now. Please try again shortly."}
+          </p>
+          <Link to="/levels" className="dc-module-btn">Explore Another Module <ArrowRight size={14} aria-hidden="true" /></Link>
+        </section>
+        {s && <SequentialAiPanel session={s} />}
       </div>
     );
   }
@@ -568,14 +714,53 @@ export default function PracticePage({ levelOne = false }) {
         onToggleBookmark={toggleBookmark}
         user={user}
         guestMode={guestWorkspace}
-        backTo={levelOne ? "/" : "/questions"}
-        backLabel={levelOne ? "Home" : "Problems"}
+        backTo={levelOne ? "/" : sequential ? "/levels" : fromModule ? `/levels/module/${fromModule.id}` : "/questions"}
+        backLabel={levelOne ? "Home" : sequential ? "Modules" : fromModule ? (fromModule.name || "Module") : "Problems"}
       />
+
+      {sequential && seqSession && (
+        <section className="dc-sequence-bar" aria-label="Current learning session">
+          <div className="dc-sequence-bar__main">
+            <span className="dc-sequence-eyebrow">
+              <Sparkles size={13} aria-hidden="true" /> {seqSession.moduleDisplayName || seqSession.moduleName}
+            </span>
+            <h2 className="dc-sequence-title">
+              Question {seqSession.questionNumber}: {problem.title}
+            </h2>
+          </div>
+          <div className="dc-sequence-bar__meta">
+            {problem.difficulty && (
+              <span className={`dc-diff-chip ${problem.difficulty === "EASY" ? "dc-diff-chip--easy" : problem.difficulty === "MEDIUM" ? "dc-diff-chip--medium" : "dc-diff-chip--hard"}`}>
+                {problem.difficulty}
+              </span>
+            )}
+            {seqSession.currentAccepted ? (
+              <span className="dc-sequence-accepted"><CheckCircle2 size={14} aria-hidden="true" /> Accepted — next challenge ready</span>
+            ) : seqSession.runVerified ? (
+              <span className="dc-sequence-accepted"><CheckCircle2 size={14} aria-hidden="true" /> Correct output — next challenge ready</span>
+            ) : (
+              <span className="dc-sequence-pending"><LockKeyhole size={13} aria-hidden="true" /> Accepted submission or correct run required</span>
+            )}
+          </div>
+        </section>
+      )}
+
+      {fromModule && result?.type === "submit" && !submitLoading && (result.data || result.error) && (
+        <div className="dc-practice-module-note" role="status" aria-live="polite">
+          <span>
+            <strong>{fromModule.name}</strong> progress, accuracy and your next recommendation have been updated.
+          </span>
+          <Link to={`/levels/module/${fromModule.id}`} className="dc-module-btn dc-module-btn--outline">
+            Back to {fromModule.name} <ArrowRight size={14} aria-hidden="true" />
+          </Link>
+        </div>
+      )}
 
       {levelOne && authed && restoredNotice && (
         <div
           role="status"
-          className="rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-200"
+          className="rounded-xl border px-4 py-3 text-sm text-success"
+          style={{ borderColor: "color-mix(in srgb, var(--success) 32%, transparent)", background: "var(--success-soft)" }}
         >
           Your code, language and timer were restored. You can continue editing or submit your solution now.
         </div>
@@ -587,7 +772,7 @@ export default function PracticePage({ levelOne = false }) {
           className="flex flex-col gap-3 rounded-xl border border-indigo-400/35 bg-indigo-500/10 p-4 sm:flex-row sm:items-center sm:justify-between"
         >
           <div className="flex items-start gap-3">
-            <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-indigo-500/20 text-indigo-300">
+            <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent-bg text-accent">
               <LockKeyhole size={17} aria-hidden="true" />
             </span>
             <div>
@@ -684,6 +869,44 @@ export default function PracticePage({ levelOne = false }) {
                 setDebugError(null);
               }}
             />
+          )}
+
+          {sequential && seqSession && (
+            <section className="dc-next-section" aria-label="Next question">
+              {seqSession.moduleCompleted ? (
+                <div className="dc-next-complete" role="status">
+                  <strong>Module completed</strong>
+                  <p>{seqSession.message || seqSession.reason || "You have solved every available question in this module."}</p>
+                  <Link to="/levels" className="dc-module-btn">Explore Another Module <ArrowRight size={14} aria-hidden="true" /></Link>
+                </div>
+              ) : (
+                <>
+                  <Button
+                    variant="primary"
+                    type="button"
+                    onClick={handleNextQuestion}
+                    disabled={!seqNextUnlocked || nextLoading}
+                    aria-busy={nextLoading}
+                  >
+                    {nextLoading ? (
+                      <><Loader2 size={16} className="dc-spin" aria-hidden="true" /> Loading next question...</>
+                    ) : (
+                      <>Next Question <ArrowRight size={16} aria-hidden="true" /></>
+                    )}
+                  </Button>
+                  <p className="dc-next-hint" role="status">
+                    {seqNextUnlocked
+                      ? "Your next challenge is ready."
+                      : "Submit an accepted solution or run your code with the correct output to unlock your next challenge."}
+                  </p>
+                  {seqError && <div className="dc-ai-error" role="alert">{seqError}</div>}
+                </>
+              )}
+            </section>
+          )}
+
+          {sequential && seqSession && (
+            <SequentialAiPanel session={seqSession} />
           )}
 
           {(debugLoading || debugError || debugSuggestion) && (

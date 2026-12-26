@@ -19,12 +19,12 @@ export function PracticeHeader({ problem, timer, bookmarked, onToggleBookmark, u
         <Link
           to={backTo}
           className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs text-sub hover:bg-muted hover:text-text"
-          aria-label={backTo === "/" ? "Back to home" : "Back to problems"}
+          aria-label={backTo === "/" ? "Back to home" : backLabel && backLabel !== "Problems" ? `Back to ${backLabel}` : "Back to problems"}
         >
           <ChevronLeft size={15} /> {backLabel}
         </Link>
         {guestMode && (
-          <span className="hidden sm:inline-flex items-center gap-1.5 rounded-md border border-cyan-400/30 bg-cyan-400/10 px-2 py-1 text-[11px] font-semibold text-cyan-300">
+          <span className="hidden sm:inline-flex items-center gap-1.5 rounded-md border border-accent-border bg-accent-bg px-2 py-1 text-[11px] font-semibold text-accent">
             Level 1 · Guest preview
           </span>
         )}

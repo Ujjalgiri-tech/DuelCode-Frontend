@@ -100,7 +100,11 @@
   --strong: #ccd3df;
   --indigo-soft: #eeedff;
   --indigo-hover: #4338ca;
+  --cyan: #0891b2;
   --cyan-soft: #cffafe;
+  --success: #047857;
+  --warning: #b45309;
+  --danger: #b91c1c;
   --success-soft: #dcfce7;
   --warning-soft: #fef3c7;
   --danger-soft: #fee2e2;

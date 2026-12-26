@@ -908,3 +908,85 @@
 [data-theme="light"] .dc-level1-page .dc-level1-foot a { color: var(--sub); }
 [data-theme="light"] .dc-level1-page .code-editor,
 [data-theme="light"] .dc-level1-page .editor { background: var(--editor); }
+
+/* ============================================================
+   Global light-theme readability guards
+   Covers dynamic components, modals, forms, tables and code blocks
+   that do not have a dedicated rule above.
+   ============================================================ */
+[data-theme="light"] body,
+.light body { color: var(--text); background: var(--bg); }
+
+[data-theme="light"] h1,
+[data-theme="light"] h2,
+[data-theme="light"] h3,
+[data-theme="light"] h4,
+.light h1, .light h2, .light h3, .light h4 { color: var(--text-h); }
+
+[data-theme="light"] p,
+[data-theme="light"] li,
+[data-theme="light"] label,
+[data-theme="light"] dt,
+[data-theme="light"] dd { color: inherit; }
+
+[data-theme="light"] input:not([type="checkbox"]):not([type="radio"]),
+[data-theme="light"] select,
+[data-theme="light"] textarea {
+  background-color: var(--bg);
+  color: var(--text-h);
+  border-color: var(--border);
+  caret-color: var(--indigo-strong);
+}
+[data-theme="light"] input::placeholder,
+[data-theme="light"] textarea::placeholder { color: var(--quiet); opacity: 1; }
+[data-theme="light"] select option { background: #ffffff; color: #101828; }
+[data-theme="light"] input:disabled,
+[data-theme="light"] select:disabled,
+[data-theme="light"] textarea:disabled { color: var(--sub); opacity: 0.75; }
+
+[data-theme="light"] table { color: var(--text); }
+[data-theme="light"] table th { color: var(--sub); background: var(--raised); }
+[data-theme="light"] table td { color: var(--text); border-color: var(--border); }
+[data-theme="light"] table tr { border-color: var(--border); }
+
+[data-theme="light"] .modal,
+[data-theme="light"] .modal-card,
+[data-theme="light"] .popup,
+[data-theme="light"] .dropdown,
+[data-theme="light"] .dc-popup,
+[data-theme="light"] .dc-dropdown {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border);
+}
+
+[data-theme="light"] .card {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border);
+}
+[data-theme="light"] .card:hover { border-color: var(--strong); }
+
+[data-theme="light"] code,
+[data-theme="light"] pre,
+[data-theme="light"] .font-mono { color: var(--text-h); }
+[data-theme="light"] pre.bg-code-bg,
+[data-theme="light"] .bg-code-bg { background: var(--editor); color: var(--text-h); }
+
+[data-theme="light"] .bg-indigo-500,
+[data-theme="light"] .bg-indigo-600 { color: #fff; }
+[data-theme="light"] .text-white { color: #fff; }
+[data-theme="light"] .text-accent { color: var(--indigo-strong); }
+[data-theme="light"] .text-success { color: var(--success); }
+[data-theme="light"] .text-warning { color: var(--warning); }
+[data-theme="light"] .text-danger { color: var(--danger); }
+
+[data-theme="light"] a:not(.btn):not(.dc-module-btn):hover { color: var(--indigo-strong); }
+
+/* Legacy level detail badges that used dark-only utility colors. */
+[data-theme="light"] .bg-slate-500\/15 { background: var(--muted) !important; color: var(--sub) !important; }
+[data-theme="light"] .bg-indigo-500\/15 { background: var(--indigo-soft) !important; color: var(--indigo-strong) !important; }
+[data-theme="light"] .bg-sky-500\/15 { background: var(--cyan-soft) !important; color: #075985 !important; }
+[data-theme="light"] .bg-emerald-500\/15 { background: var(--success-soft) !important; color: var(--success) !important; }
+[data-theme="light"] .bg-rose-500\/15 { background: var(--danger-soft) !important; color: var(--danger) !important; }
+[data-theme="light"] .bg-amber-500\/15 { background: var(--warning-soft) !important; color: var(--warning) !important; }

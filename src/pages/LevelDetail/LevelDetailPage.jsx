@@ -15,11 +15,11 @@ const STATUS_LABEL = {
 };
 
 const STATUS_STYLE = {
-  LOCKED: "bg-slate-500/15 text-slate-300 border-slate-500/30",
-  AVAILABLE: "bg-indigo-500/15 text-indigo-300 border-indigo-500/30",
-  IN_PROGRESS: "bg-sky-500/15 text-sky-300 border-sky-500/30",
-  COMPLETED: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
-  MASTERED: "bg-amber-500/15 text-[color:var(--warning)] border-amber-500/30",
+  LOCKED: "bg-muted text-sub border-border",
+  AVAILABLE: "bg-accent-bg text-accent border-accent-border",
+  IN_PROGRESS: "bg-accent-bg text-accent border-accent-border",
+  COMPLETED: "bg-success-soft text-success border-border",
+  MASTERED: "bg-warning-soft text-[color:var(--warning)] border-border",
 };
 
 const PROGRESS_BY_STATUS = {
@@ -31,9 +31,9 @@ const PROGRESS_BY_STATUS = {
 };
 
 const DIFFICULTY_STYLE = {
-  EASY: "bg-emerald-500/15 text-emerald-300",
-  MEDIUM: "bg-amber-500/15 text-[color:var(--warning)]",
-  HARD: "bg-rose-500/15 text-rose-300",
+  EASY: "bg-success-soft text-success",
+  MEDIUM: "bg-warning-soft text-[color:var(--warning)]",
+  HARD: "bg-danger-soft text-danger",
 };
 
 /**
@@ -286,7 +286,7 @@ export default function LevelDetailPage() {
             </div>
             <div>
               <p className="text-[11px] uppercase tracking-wide text-quiet">XP earned</p>
-              <p className="mt-1 text-sm font-bold text-emerald-300">+{detail.xpEarned ?? 0} XP</p>
+              <p className="mt-1 text-sm font-bold text-success">+{detail.xpEarned ?? 0} XP</p>
             </div>
             <div>
               <p className="text-[11px] uppercase tracking-wide text-quiet">Stars</p>

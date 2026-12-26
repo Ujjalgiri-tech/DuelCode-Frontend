@@ -42,6 +42,9 @@ vi.mock('../services/codeService', () => ({
 vi.mock('../services/userService', () => ({
   userService: { preferences: vi.fn(async () => ({})), updatePreferences: vi.fn(async () => ({})) },
 }));
+vi.mock('../services/moduleService', () => ({
+  moduleService: { recommendation: vi.fn(async () => ({ data: null })) },
+}));
 vi.mock('../services/api', () => ({
   authHeaders: () => ({}),
   API_BASE: 'http://localhost:8080',
@@ -112,6 +115,35 @@ describe('QuestionDetail', () => {
     fireEvent.click(btn);
     expect(await screen.findByText('Judge0 unavailable')).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole('button', { name: /Run Code/i })).not.toBeDisabled());
+  });
+
+  it('Run sends the exact custom input including spaces, newlines and empty input', async () => {
+    codeService.run.mockResolvedValue({ data: { stdout: 'ok', stderr: '', status: 'Accepted' } });
+    renderPage();
+    await screen.findByText('Test Question');
+    const input = screen.getByLabelText('Custom input');
+    expect(input.value).toBe('');
+    fireEvent.change(input, { target: { value: '  first line\n\nsecond line  ' } });
+    fireEvent.click(screen.getByRole('button', { name: /Run Code/i }));
+    await waitFor(() => expect(codeService.run).toHaveBeenCalledWith(expect.objectContaining({
+      input: '  first line\n\nsecond line  ',
+    })));
+    fireEvent.click(screen.getByRole('button', { name: /Run with input/i }));
+    await waitFor(() => expect(codeService.run).toHaveBeenCalledTimes(2));
+    expect(codeService.run.mock.calls[1][0].input).toBe('  first line\n\nsecond line  ');
+  });
+
+  it('starts custom input empty even when sample test cases exist (no auto-replacement)', async () => {
+    const { questionService } = await import('../services/questionService');
+    questionService.sampleTestCases.mockResolvedValueOnce({ data: [{ id: 1, isSample: true, input: 'SAMPLE INPUT' }] });
+    renderPage();
+    await screen.findByText('Test Question');
+    await waitFor(() => expect(questionService.sampleTestCases).toHaveBeenCalled());
+    const input = screen.getByLabelText('Custom input');
+    expect(input.value).toBe('');
+    // A sample is only loaded when the user explicitly clicks it.
+    fireEvent.click(screen.getByRole('button', { name: 'Sample 1' }));
+    await waitFor(() => expect(screen.getByLabelText('Custom input').value).toBe('SAMPLE INPUT'));
   });
 
   it('Reset Code restores starter code', async () => {

@@ -30,7 +30,7 @@ export function Input({ id, label, type = "text", value, onChange, placeholder, 
           {...props}
         />
       </div>
-      {error && <p className="text-xs text-red-600">{error}</p>}
+      {error && <p className="text-xs text-danger">{error}</p>}
     </div>
   );
 }
@@ -53,7 +53,7 @@ export function Textarea({ id, label, value, onChange, placeholder, rows = 6, er
         )}
         {...props}
       />
-      {error && <p className="text-xs text-red-600">{error}</p>}
+      {error && <p className="text-xs text-danger">{error}</p>}
     </div>
   );
 }
@@ -81,7 +81,7 @@ export function Select({ id, label, value, onChange, options, placeholder, requi
           </option>
         ))}
       </select>
-      {error && <p className="text-xs text-red-600">{error}</p>}
+      {error && <p className="text-xs text-danger">{error}</p>}
     </div>
   );
 }

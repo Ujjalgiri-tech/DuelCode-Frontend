@@ -3,13 +3,14 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 
-const { mockLogin, mockAuthLogin, mockAuthRegister, mockForceChange, mockForgot, mockReset } = vi.hoisted(() => ({
+const { mockLogin, mockAuthLogin, mockAuthRegister, mockForceChange, mockForgot, mockReset, mockOtpStatus } = vi.hoisted(() => ({
   mockLogin: vi.fn(),
   mockAuthLogin: vi.fn(),
   mockAuthRegister: vi.fn(),
   mockForceChange: vi.fn(),
   mockForgot: vi.fn(),
   mockReset: vi.fn(),
+  mockOtpStatus: vi.fn(),
 }));
 
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ login: mockLogin, user: null }) }));
@@ -20,6 +21,8 @@ vi.mock('../services/authService', () => ({
     changePasswordOnFirstLogin: mockForceChange,
     forgotPassword: mockForgot,
     resetPassword: mockReset,
+    otpDeliveryStatus: mockOtpStatus,
+    resendOtp: vi.fn(),
     // mirrors the real helper in authService.js
     isPasswordChangeRequired: (err) =>
       err?.status === 401 && /must change your password/i.test(err?.message || ''),
@@ -119,32 +122,42 @@ describe('AuthModal', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
-  it('opens Forgot Password inside the modal and returns to Login', async () => {
+  it('opens the dedicated Forgot Password modal and returns to Login', async () => {
     const user = userEvent.setup();
     renderModal();
     await openLogin(user);
     await user.click(screen.getByRole('button', { name: 'Forgot password' }));
-    expect(screen.getByRole('heading', { name: 'Forgot Password' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Forgot Your Password?' })).toBeInTheDocument();
+    expect(screen.getByText('Enter your registered email address to receive a password reset code.')).toBeInTheDocument();
     expect(screen.getByLabelText('Email address')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Send Reset Link' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Send Reset Code' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Reset code')).not.toBeInTheDocument();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Back to Login' }));
     expect(screen.getByRole('heading', { name: 'Welcome Back' })).toBeInTheDocument();
   });
 
-  it('Forgot Password calls the real API and moves to OTP + new password step', async () => {
+  it('Forgot Password sends through the real API, then opens a separate Reset Password modal', async () => {
     const user = userEvent.setup();
-    mockForgot.mockResolvedValueOnce(null);
+    mockForgot.mockResolvedValueOnce({
+      requestId: 'req-1', status: 'SENT',
+      message: 'Your verification code was sent. Check your inbox and spam folder.',
+      retryAfterSeconds: 60, expiresInSeconds: 300,
+    });
     mockReset.mockResolvedValueOnce(null);
     renderModal();
     await openLogin(user);
     await user.click(screen.getByRole('button', { name: 'Forgot password' }));
     await user.type(screen.getByLabelText('Email address'), 'jane@example.com');
-    await user.click(screen.getByRole('button', { name: 'Send Reset Link' }));
+    await user.click(screen.getByRole('button', { name: 'Send Reset Code' }));
     await waitFor(() => expect(mockForgot).toHaveBeenCalledWith({ email: 'jane@example.com' }));
-    expect(await screen.findByLabelText('Reset code')).toBeInTheDocument();
-    expect(screen.getByLabelText('New password')).toBeInTheDocument();
-    expect(screen.getByLabelText('Confirm new password')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Forgot Your Password?' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('Reset code')).not.toBeInTheDocument();
+    expect((await screen.findByRole('status')).textContent).toMatch(/sent/i);
+
+    await user.click(screen.getByRole('button', { name: /Enter Reset Code/i }));
+    expect(screen.getByRole('heading', { name: 'Verify OTP & Set New Password' })).toBeInTheDocument();
+    expect(screen.getByText(/jane@example\.com/)).toBeInTheDocument();
     await user.type(screen.getByLabelText('Reset code'), '123456');
     await user.type(screen.getByLabelText('New password'), 'NewPass@123');
     await user.type(screen.getByLabelText('Confirm new password'), 'NewPass@123');
@@ -153,6 +166,70 @@ describe('AuthModal', () => {
       email: 'jane@example.com', otp: '123456', newPassword: 'NewPass@123', confirmNewPassword: 'NewPass@123',
     }));
     expect((await screen.findByRole('status')).textContent).toMatch(/password was reset/i);
+    await user.click(screen.getByRole('button', { name: 'Back to Login' }));
+    expect(screen.getByRole('heading', { name: 'Welcome Back' })).toBeInTheDocument();
+  });
+
+  it('tracks async OTP delivery: accepted state, polling, then SENT before reset', async () => {
+    const user = userEvent.setup();
+    mockForgot.mockResolvedValueOnce({
+      requestId: 'req-poll', status: 'ACCEPTED',
+      message: 'Your request was accepted. Email delivery is starting.',
+      retryAfterSeconds: 60, expiresInSeconds: 300,
+    });
+    mockOtpStatus.mockResolvedValueOnce({
+      requestId: 'req-poll', status: 'SENT',
+      message: 'Your verification code was sent successfully.',
+      retryAfterSeconds: 59, expiresInSeconds: 299,
+    });
+    renderModal();
+    await openLogin(user);
+    await user.click(screen.getByRole('button', { name: 'Forgot password' }));
+    await user.type(screen.getByLabelText('Email address'), 'poll@example.com');
+    await user.click(screen.getByRole('button', { name: 'Send Reset Code' }));
+    expect(await screen.findByText(/Request accepted\. Sending your reset code/i)).toBeInTheDocument();
+    await waitFor(() => expect(mockOtpStatus).toHaveBeenCalledWith('req-poll'), { timeout: 3000 });
+    expect(await screen.findByText(/sent successfully/i, {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /Enter Reset Code/i }, {}, { timeout: 3000 })).toBeInTheDocument();
+  });
+
+  it('shows a clear error when OTP delivery fails and does not continue', async () => {
+    const user = userEvent.setup();
+    mockForgot.mockResolvedValueOnce({
+      requestId: null, status: 'FAILED',
+      message: "We couldn't send your email right now. Please try again later.",
+      errorCode: 'SMTP_NOT_CONFIGURED', retryAfterSeconds: 60,
+    });
+    renderModal();
+    await openLogin(user);
+    await user.click(screen.getByRole('button', { name: 'Forgot password' }));
+    await user.type(screen.getByLabelText('Email address'), 'fail@example.com');
+    await user.click(screen.getByRole('button', { name: 'Send Reset Code' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/couldn't send your email/i);
+    expect(screen.queryByRole('button', { name: /Enter Reset Code/i })).not.toBeInTheDocument();
+  });
+
+  it('does not close the Reset Password modal while a request is processing', async () => {
+    const user = userEvent.setup();
+    mockForgot.mockResolvedValueOnce({ requestId: 'req-2', status: 'SENT', message: 'Code sent.', retryAfterSeconds: 60, expiresInSeconds: 300 });
+    let resolveReset;
+    mockReset.mockImplementationOnce(() => new Promise((resolve) => { resolveReset = resolve; }));
+    renderModal();
+    await openLogin(user);
+    await user.click(screen.getByRole('button', { name: 'Forgot password' }));
+    await user.type(screen.getByLabelText('Email address'), 'busy@example.com');
+    await user.click(screen.getByRole('button', { name: 'Send Reset Code' }));
+    await user.click(await screen.findByRole('button', { name: /Enter Reset Code/i }));
+    await user.type(screen.getByLabelText('Reset code'), '123456');
+    await user.type(screen.getByLabelText('New password'), 'NewPass@123');
+    await user.type(screen.getByLabelText('Confirm new password'), 'NewPass@123');
+    await user.click(screen.getByRole('button', { name: 'Reset Password' }));
+    await waitFor(() => expect(mockReset).toHaveBeenCalled());
+    expect(screen.getByRole('button', { name: 'Close dialog' })).toBeDisabled();
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    resolveReset(null);
+    expect(await screen.findByText(/password was reset/i)).toBeInTheDocument();
   });
 
   it('closes with the X button', async () => {

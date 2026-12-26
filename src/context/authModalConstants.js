@@ -8,6 +8,7 @@ export const AUTH_MODAL_MODES = {
   LOGIN: "login",
   REGISTER: "register",
   FORGOT_PASSWORD: "forgot-password",
+  RESET_PASSWORD: "reset-password",
   FORCE_PASSWORD_CHANGE: "force-password-change",
 };
 

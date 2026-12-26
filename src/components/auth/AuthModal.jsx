@@ -5,7 +5,8 @@ import { useAuthModal } from "../../context/useAuthModal";
 import { AUTH_MODAL_MODES } from "../../context/authModalConstants";
 import { LoginForm } from "./LoginForm";
 import { RegisterForm } from "./RegisterForm";
-import { ForgotPasswordForm } from "./ForgotPasswordForm";
+import { ForgotPasswordModal } from "./ForgotPasswordModal";
+import { ResetPasswordModal } from "./ResetPasswordModal";
 import { ForcePasswordChangeForm } from "./ForcePasswordChangeForm";
 import "./AuthModal.css";
 
@@ -28,8 +29,12 @@ const COPY = {
     subtitle: "Join DuelCode and improve your programming skills.",
   },
   [AUTH_MODAL_MODES.FORGOT_PASSWORD]: {
-    title: "Forgot Password",
-    subtitle: "Enter your email address to request a reset link.",
+    title: "Forgot Your Password?",
+    subtitle: "Enter your registered email address to receive a password reset code.",
+  },
+  [AUTH_MODAL_MODES.RESET_PASSWORD]: {
+    title: "Verify OTP & Set New Password",
+    subtitle: "Enter the reset code from your email and choose a new password.",
   },
   [AUTH_MODAL_MODES.FORCE_PASSWORD_CHANGE]: {
     title: "Set a New Password",
@@ -56,7 +61,7 @@ function focusFirstField(panel) {
  * Rendered once at the app root; shared by Login / Register / Forgot Password.
  */
 export function AuthModal() {
-  const { mode, notice, closeAuthModal } = useAuthModal();
+  const { mode, notice, modalBusy, closeAuthModal } = useAuthModal();
   const open = mode !== AUTH_MODAL_MODES.CLOSED;
 
   const panelRef = useRef(null);
@@ -134,7 +139,7 @@ export function AuthModal() {
 
   const onOverlayClick = (e) => {
     // Clicking inside the modal never closes it; only the backdrop does.
-    if (e.target === e.currentTarget) closeAuthModal();
+    if (e.target === e.currentTarget && !modalBusy) closeAuthModal();
   };
 
   return (
@@ -150,12 +155,22 @@ export function AuthModal() {
         onClick={(e) => e.stopPropagation()}
         onKeyDown={onPanelKeyDown}
       >
-        <button type="button" className="auth-modal__close" aria-label="Close dialog" onClick={closeAuthModal}>
+        <button
+          type="button"
+          className="auth-modal__close"
+          aria-label="Close dialog"
+          disabled={modalBusy}
+          aria-disabled={modalBusy}
+          onClick={closeAuthModal}
+        >
           <Icon name="x" size={18} />
         </button>
 
         <header className="auth-modal__header">
-          <BrandLink className="auth-modal__logo" onClick={closeAuthModal} />
+          <BrandLink
+            className="auth-modal__logo"
+            onClick={(e) => { if (modalBusy) e.preventDefault(); else closeAuthModal?.(); }}
+          />
           <span className="auth-modal__eyebrow">DuelCode Arena</span>
           <h2 className="auth-modal__title" id={titleId}>
             {copy.title}
@@ -176,7 +191,8 @@ export function AuthModal() {
           )}
           {mode === AUTH_MODAL_MODES.LOGIN && <LoginForm key="login" />}
           {mode === AUTH_MODAL_MODES.REGISTER && <RegisterForm key="register" />}
-          {mode === AUTH_MODAL_MODES.FORGOT_PASSWORD && <ForgotPasswordForm key="forgot-password" />}
+          {mode === AUTH_MODAL_MODES.FORGOT_PASSWORD && <ForgotPasswordModal key="forgot-password" />}
+          {mode === AUTH_MODAL_MODES.RESET_PASSWORD && <ResetPasswordModal key="reset-password" />}
           {mode === AUTH_MODAL_MODES.FORCE_PASSWORD_CHANGE && (
             <ForcePasswordChangeForm key="force-password-change" />
           )}

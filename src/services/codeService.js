@@ -19,11 +19,12 @@ export const codeService = {
   },
 
   /** Run against custom input only. */
-  run({ sourceCode, language, languageId, input, timeLimitSeconds, memoryLimitMb }) {
+  run({ sourceCode, language, languageId, input, problemId, timeLimitSeconds, memoryLimitMb }) {
     const payload = {
       sourceCode,
       ...(language ? { language } : { languageId }),
       input: input ?? "",
+      ...(problemId != null ? { problemId } : {}),
       ...(timeLimitSeconds ? { timeLimitSeconds } : {}),
       ...(memoryLimitMb ? { memoryLimitMb } : {}),
     };
