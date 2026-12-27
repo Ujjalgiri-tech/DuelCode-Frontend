@@ -111,10 +111,10 @@ export default function ProfilePage() {
 
         <div className="lg:col-span-8 space-y-4">
           <div className="stats" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))" }}>
-            <article><span>✓</span><div><small>Problems solved</small><strong>{solvedIds.size}</strong><em>{problems.length ? `${Math.round((solvedIds.size / problems.length) * 100)}%` : ""}</em></div></article>
-            <article><span>#</span><div><small>Total submissions</small><strong>{total}</strong><em>{accepted.length} accepted</em></div></article>
-            <article><span>%</span><div><small>Accuracy</small><strong>{accuracy}%</strong><em>{accepted.length} / {total}</em></div></article>
-            <article><span>★</span><div><small>Submissions on record</small><strong>{total}</strong><em>last 200 loaded</em></div></article>
+            <article><span>✓</span><div><small>Problems solved</small><strong>{solvedIds.size}</strong></div></article>
+            <article><span>#</span><div><small>Total submissions</small><strong>{total}</strong></div></article>
+            <article><span>%</span><div><small>Accuracy</small><strong>{accuracy}%</strong></div></article>
+            <article><span>★</span><div><small>Submissions on record</small><strong>{total}</strong></div></article>
           </div>
 
           <Card>

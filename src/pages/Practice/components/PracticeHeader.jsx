@@ -69,7 +69,7 @@ export function PracticeHeader({ problem, timer, bookmarked, onToggleBookmark, u
             className="inline-flex items-center gap-2 rounded-lg border border-border px-2 py-1.5 text-xs text-sub hover:bg-muted hover:text-text"
             title="Account"
           >
-            <span className="grid h-6 w-6 place-items-center rounded-full bg-indigo-500 text-[10px] font-bold text-white">
+            <span className="grid h-6 w-6 place-items-center rounded-full bg-indigo-500 text-[11px] font-bold text-white">
               {initials}
             </span>
             <span className="hidden max-w-[110px] truncate lg:inline">{displayName}</span>

@@ -33,7 +33,7 @@ export function CodingTimer({ timer }) {
       >
         {formatClock(elapsedMs)}
       </span>
-      <span className="hidden sm:inline text-[10px] uppercase tracking-wider text-quiet">{statusLabel}</span>
+      <span className="hidden sm:inline text-[11px] uppercase tracking-wider text-sub">{statusLabel}</span>
 
       {!started && (
         <button

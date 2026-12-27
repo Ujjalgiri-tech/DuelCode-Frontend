@@ -14,7 +14,7 @@ export function LanguageSelector({ languages, value, onChange }) {
   return (
     <div className="flex min-w-0 items-center gap-2">
       <span
-        className="grid h-8 w-9 shrink-0 place-items-center rounded-md border border-border bg-muted font-mono text-[10px] font-bold text-accent"
+        className="grid h-8 w-9 shrink-0 place-items-center rounded-md border border-border bg-muted font-mono text-[11px] font-bold text-accent"
         aria-hidden="true"
       >
         {LANGUAGE_ICON[String(value || "").toUpperCase()] || "{}"}
@@ -40,7 +40,7 @@ export function LanguageSelector({ languages, value, onChange }) {
           })}
         </select>
         {selected && (
-          <p className="mt-0.5 text-[10px] text-quiet">
+          <p className="mt-0.5 text-xs text-sub">
             {selected.compiler ? selected.compiler : "Compiler not configured"}
             {selected.available === false ? " · unavailable" : selected.available ? " · ready" : ""}
           </p>

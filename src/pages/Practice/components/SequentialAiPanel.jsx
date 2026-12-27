@@ -10,6 +10,7 @@ function formatPct(value) {
   return `${Number.isInteger(num) ? num : num.toFixed(2)}%`;
 }
 
+// Formats backend window verdicts using their first letter (A, W, C, R, T, M).
 function formatWindow(values) {
   return Array.isArray(values) ? values.map((v) => String(v || "").slice(0, 1)).join(" · ") : "";
 }
@@ -18,6 +19,9 @@ function formatWindow(values) {
  * AI performance panel for a sequential learning session. It never shows the
  * next question title or future questions.
  */
+// Sliding Window Analysis Integration
+// Displays the backend-computed overall accuracy, recent sliding-window
+// accuracy, window status and recommended difficulty for the current session.
 export function SequentialAiPanel({ session, loading = false, error = null }) {
   if (!session && !loading && !error) return null;
   const rec = session || {};

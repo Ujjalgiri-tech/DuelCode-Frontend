@@ -48,7 +48,7 @@ export function AuthProvider({ children }) {
     return u; // callers use it for role-based redirects
   }, []);
 
-  // Global 401 signal from API layer
+  // API layer fires this event when the backend rejects an expired or revoked token.
   useEffect(() => {
     const onUnauthorized = () => { setUser(null); setAuthError("Session expired"); };
     window.addEventListener("duelcode:unauthorized", onUnauthorized);
@@ -61,8 +61,7 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     if (!user) return undefined;
     startIdleSession(() => {
-      // Best-effort server-side revocation while the token is still in
-      // storage; the local session is dropped regardless of its outcome.
+      // Best-effort server-side revocation; local state is cleared even if it fails.
       authService.logout().catch(() => {});
       clearAuth();
       setUser(null);
@@ -74,11 +73,10 @@ export function AuthProvider({ children }) {
   const logout = useCallback(async () => {
     markExplicitLogout();
     try {
-      // Revoke the server-side token while it is still available, then clear
-      // all local authentication/session data even if revocation fails.
+      // Revoke the server-side token before clearing local authentication data.
       await authService.logout();
     } catch {
-      /* best-effort revocation */
+      // Revocation is best-effort; local logout still completes.
     } finally {
       clearUserCaches();
       setUser(null);

@@ -198,6 +198,7 @@ export default function PracticePage({ levelOne = false, moduleMode = false }) {
     }
   }, [resetWorkspaceForNewQuestion]);
 
+  // Adaptive Skill Learning Integration
   // Starts or resumes the backend-owned sequential session; the backend chooses
   // the current question and returns no question list.
   const loadSequentialSession = useCallback(async () => {
@@ -498,6 +499,9 @@ export default function PracticePage({ levelOne = false, moduleMode = false }) {
     }
   };
 
+  // Custom Input Execution Workflow
+  // Run sends the user's code and custom input to the backend compiler.
+  // It is separate from official Submit evaluation (database test cases).
   const handleRun = async () => {
     if (!problem || !langKey || busy || !String(currentCode || "").trim()) return;
     if (guestWorkspace) persistGuestDraft();
@@ -547,6 +551,9 @@ export default function PracticePage({ levelOne = false, moduleMode = false }) {
     }
   };
 
+  // Official Submission Evaluation Workflow
+  // Submit judges against the problem's database test cases and feeds the
+  // real verdict to adaptive learning and sequential session state.
   const handleSubmit = async () => {
     if (!problem || !langKey || busy || !String(currentCode || "").trim()) return;
     if (levelOne && !authed) {
@@ -618,6 +625,9 @@ export default function PracticePage({ levelOne = false, moduleMode = false }) {
     }
   };
 
+  // Next Question Recommendation Workflow
+  // Asks the backend/Python engine for the next real question after the
+  // current question is unlocked by an accepted submission or a correct run.
   const handleNextQuestion = async () => {
     if (!sequential || !seqSession?.currentProblemId || !seqNextUnlocked) return;
     if (nextInFlightRef.current) return;

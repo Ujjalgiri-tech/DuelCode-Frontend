@@ -96,6 +96,28 @@ export const LEVELS_PREVIEW = [
   },
 ];
 
+/**
+ * Fallback module blocks for the landing page when the public module catalog
+ * cannot be reached. Counts stay at zero and the UI labels this as a sample.
+ */
+export const MODULES_PREVIEW = [
+  { id: "preview-arrays", name: "Arrays", displayName: "Arrays", description: "Store, scan and transform ordered collections with indexing and prefix patterns.", icon: "layers", tone: "indigo" },
+  { id: "preview-queue", name: "Queue", displayName: "Queue", description: "Model first-in, first-out processing with deques and breadth-first queues.", icon: "listOrdered", tone: "sky" },
+  { id: "preview-linked-lists", name: "Linked Lists", displayName: "Linked List", description: "Connect nodes and practice pointer updates with linear traversal.", icon: "link", tone: "violet" },
+  { id: "preview-trees", name: "Binary Trees", displayName: "Trees", description: "Traverse, inspect and build rooted trees with recursive and iterative methods.", icon: "gitBranch", tone: "emerald" },
+  { id: "preview-strings", name: "Strings", displayName: "Strings", description: "Work with characters, substrings, palindromes and pattern operations.", icon: "type", tone: "cyan" },
+  { id: "preview-hashing", name: "Hashing", displayName: "Hash Table", description: "Use maps and sets for constant-time lookups, counting and grouping.", icon: "hash", tone: "pink" },
+  { id: "preview-database", name: "Database", displayName: "Database", description: "Practice querying, filtering and organizing relational data.", icon: "database", tone: "blue" },
+  { id: "preview-mind-games", name: "Mind Games", displayName: "Mind Games", description: "Sharpen logic and pattern reasoning with short brain-teasing challenges.", icon: "brain", tone: "rose" },
+  { id: "preview-stack", name: "Stack", displayName: "Stack", description: "Use last-in, first-out order for nesting, undo and monotonic problems.", icon: "blocks", tone: "amber" },
+  { id: "preview-searching", name: "Searching", displayName: "Searching", description: "Find values and boundaries with linear scans and binary search.", icon: "search", tone: "teal" },
+  { id: "preview-sorting", name: "Sorting", displayName: "Sorting", description: "Order data with comparison sorts and custom ordering logic.", icon: "arrowUpDown", tone: "orange" },
+  { id: "preview-graphs", name: "Graphs", displayName: "Graphs", description: "Explore connections with BFS, DFS and shortest-path ideas.", icon: "share2", tone: "blue" },
+  { id: "preview-recursion", name: "Recursion", displayName: "Recursion", description: "Break problems into smaller calls and control the call stack.", icon: "repeat", tone: "fuchsia" },
+  { id: "preview-dp", name: "Dynamic Programming", displayName: "Dynamic Programming", description: "Reuse solved subproblems with memoization and tabulation.", icon: "grid2x2", tone: "purple" },
+  { id: "preview-greedy", name: "Greedy Algorithms", displayName: "Greedy Algorithms", description: "Make locally best choices that hold up globally.", icon: "target", tone: "yellow" },
+];
+
 export const HOW_IT_WORKS_STEPS = [
   {
     number: "01",

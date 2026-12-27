@@ -41,7 +41,7 @@ export default function ChallengeRoomPage() {
   const starterFor = (key) => (problem?.starterCode && problem.starterCode[key]) || "";
   const currentCode = drafts[langKey] ?? starterFor(langKey);
 
-  // supported languages restricted to problem
+  // Keep language options inside this problem's supported list.
   const supportedLangs = (() => {
     const supported = problem?.supportedLanguages?.map((s) => String(s).toUpperCase()) || null;
     const list = supported && supported.length ? languages.filter((l) => supported.includes(String(l.canonicalKey || "").toUpperCase())) : languages;
@@ -97,14 +97,14 @@ export default function ChallengeRoomPage() {
 
   useEffect(() => { load(); }, [load]);
 
-  // languages
+  // Load the legacy Judge0 language list for this challenge workspace.
   useEffect(() => {
     let cancelled = false;
     codeService.languages().then((res) => { if (!cancelled) setLanguages(unwrap(res) || []); }).catch(() => {});
     return () => { cancelled = true; };
   }, []);
 
-  // keep selected language valid for this problem
+  // Keep the selected language valid for this problem.
   useEffect(() => {
     const keys = supportedLangs.map((l) => String(l.canonicalKey || "").toUpperCase()).filter(Boolean);
     if (!keys.length) return;

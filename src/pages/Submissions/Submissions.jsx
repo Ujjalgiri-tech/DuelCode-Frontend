@@ -136,7 +136,7 @@ export default function SubmissionsPage() {
         <Card>
           <CardContent className="p-0">
             <div className="table" style={{ overflowX: "auto" }}>
-              <div className="row labels" style={{ minWidth: 960 }}>
+              <div className="row labels row--7" style={{ minWidth: 960 }}>
                 <span>Problem</span><span>Language</span><span>Verdict</span><span>Attempt</span><span>Time</span><span>Memory</span><span>Submitted</span>
               </div>
               {filtered.map((s) => {
@@ -144,7 +144,7 @@ export default function SubmissionsPage() {
                 const isOpen = expanded === s.id;
                 return (
                   <div key={s.id} style={{ minWidth: 960 }}>
-                    <button className="row" onClick={() => setExpanded(isOpen ? null : s.id)} aria-expanded={isOpen} style={{ width: "100%", cursor: "pointer", background: isOpen ? "var(--muted)" : undefined }}>
+                    <button className="row row--7" onClick={() => setExpanded(isOpen ? null : s.id)} aria-expanded={isOpen} style={{ width: "100%", cursor: "pointer", background: isOpen ? "var(--muted)" : undefined }}>
                       <span>
                         <strong>{problem?.title || `Problem #${s.problemId}`}</strong>
                         <small>#{s.id}{problem?.difficulty ? ` · ${problem.difficulty}` : ""}</small>
@@ -193,7 +193,7 @@ function SubmissionDetail({ submission, problem }) {
       {submission.sourceCode ? (
         <div>
           <div className="flex items-center justify-between mb-1">
-            <span className="text-[10px] uppercase tracking-wider text-quiet">Source code</span>
+            <span className="text-[11px] uppercase tracking-wider text-sub">Source code</span>
             <Button variant="ghost" size="sm" onClick={async () => { try { await navigator.clipboard.writeText(submission.sourceCode); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* ignore */ } }}>{copied ? "Copied" : "Copy"}</Button>
           </div>
           <pre className="rounded-md bg-code-bg border border-border p-3 text-xs overflow-x-auto whitespace-pre-wrap max-h-96" style={{ maxHeight: 384, overflowY: "auto" }}>{submission.sourceCode}</pre>
@@ -210,4 +210,3 @@ function formatKb(kb) {
   if (kb >= 1024) return `${(kb / 1024).toFixed(1)} MB`;
   return `${kb} KB`;
 }
-// end

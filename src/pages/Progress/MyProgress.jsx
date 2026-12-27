@@ -69,10 +69,10 @@ export default function MyProgressPage() {
       ) : (
         <>
           <div className="stats">
-            <StatCard icon="graduation" label="Current level" value={profile.overallLevel || "BEGINNER"} detail="From measured performance" />
-            <StatCard icon="target" label="Skill score" value={`${Math.round(profile.overallSkillScore || 0)} / 100`} detail={`${pct(profile.overallAccuracy)} acceptance accuracy`} />
-            <StatCard icon="check" label="Questions solved" value={profile.problemsSolved || 0} detail={`${profile.acceptedSubmissions || 0} accepted submissions`} />
-            <StatCard icon="flame" label="Current streak" value={`${data?.currentStreakDays || 0} day${data?.currentStreakDays === 1 ? "" : "s"}`} detail={`${data?.activeDays || 0} active day(s) total`} />
+            <StatCard icon="graduation" label="Current level" value={profile.overallLevel || "BEGINNER"} />
+            <StatCard icon="target" label="Overall accuracy" value={pct(profile.overallAccuracy)} />
+            <StatCard icon="check" label="Questions solved" value={profile.problemsSolved || 0} />
+            <StatCard icon="flame" label="Current streak" value={`${data?.currentStreakDays || 0} day${data?.currentStreakDays === 1 ? "" : "s"}`} />
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4">
@@ -81,40 +81,51 @@ export default function MyProgressPage() {
               <CardContent className="space-y-3">
                 {attempted.length === 0 ? (
                   <p className="text-sm text-sub">No topic attempts yet.</p>
-                ) : attempted.map((t) => (
-                  <div key={t.moduleId}>
-                    <div className="flex justify-between text-sm mb-1">
-                      <span className="font-medium">{t.moduleName}</span>
-                      <span className="text-sub text-xs">
-                        {pct(t.accuracy)} · {t.questionsSolved || 0}/{t.questionsAttempted || 0} solved · score {Math.round(t.skillScore || 0)}
-                      </span>
-                    </div>
-                    <div className="progress"><i style={{ width: `${Math.round((t.accuracy || 0) * 100)}%` }} /></div>
-                    {(t.compilationErrors > 0 || t.runtimeErrors > 0) && (
-                      <p className="text-xs text-quiet mt-1">
-                        {t.compilationErrors > 0 ? `${t.compilationErrors} compilation error(s) ` : ""}
-                        {t.runtimeErrors > 0 ? `${t.runtimeErrors} runtime error(s)` : ""}
+                ) : attempted.map((t) => {
+                  const accuracy = Math.max(0, Math.min(100, Math.round((Number(t.accuracy) || 0) * 100)));
+                  return (
+                    <div key={t.moduleId} className="dc-topic-row">
+                      <div className="dc-topic-row__head">
+                        <span className="dc-topic-row__name">{t.moduleName}</span>
+                        <span className="dc-topic-row__meta">
+                          <span className="dc-topic-row__pct">{pct(t.accuracy)}</span>
+                        </span>
+                      </div>
+                      <div className="progress"><i style={{ width: `${accuracy}%` }} /></div>
+                      <p className="dc-topic-row__sub">
+                        {t.questionsSolved || 0} of {t.questionsAttempted || 0} questions solved
+                        {(t.compilationErrors > 0 || t.runtimeErrors > 0) && (
+                          <>
+                            {" · "}{t.compilationErrors || 0} compilation, {t.runtimeErrors || 0} runtime errors
+                          </>
+                        )}
                       </p>
-                    )}
-                  </div>
-                ))}
+                    </div>
+                  );
+                })}
               </CardContent>
             </Card>
 
             <Card>
               <CardHeader><CardTitle className="text-base">Accuracy by difficulty</CardTitle></CardHeader>
               <CardContent className="space-y-3">
-                {(data?.difficultyStats || []).map((d) => (
-                  <div key={d.difficulty}>
-                    <div className="flex justify-between text-sm mb-1">
-                      <span className={`difficulty ${d.difficulty.toLowerCase()}`}>{d.difficulty}</span>
-                      <span className="text-sub text-xs">
-                        {pct(d.accuracy)} acceptance · {pct(d.testCaseAccuracy)} test cases · {d.distinctSolved} solved
-                      </span>
+                {(data?.difficultyStats || []).map((d) => {
+                  const accuracy = Math.max(0, Math.min(100, Math.round((Number(d.accuracy) || 0) * 100)));
+                  return (
+                    <div key={d.difficulty} className="dc-topic-row">
+                      <div className="dc-topic-row__head">
+                        <span className={`difficulty ${d.difficulty.toLowerCase()}`}>{d.difficulty}</span>
+                        <span className="dc-topic-row__meta">
+                          <span className="dc-topic-row__pct">{pct(d.accuracy)}</span>
+                        </span>
+                      </div>
+                      <div className="progress"><i style={{ width: `${accuracy}%` }} /></div>
+                      <p className="dc-topic-row__sub">
+                        Acceptance · {pct(d.testCaseAccuracy)} test cases · {d.distinctSolved} solved
+                      </p>
                     </div>
-                    <div className="progress"><i style={{ width: `${Math.round((d.accuracy || 0) * 100)}%` }} /></div>
-                  </div>
-                ))}
+                  );
+                })}
                 <div className="grid grid-cols-2 gap-3 pt-2 text-sm">
                   <div><span className="text-sub">Compilation errors:</span> <strong>{data?.compilationErrors || 0}</strong></div>
                   <div><span className="text-sub">Runtime errors:</span> <strong>{data?.runtimeErrors || 0}</strong></div>
@@ -140,12 +151,12 @@ export default function MyProgressPage() {
                   <div className="flex items-end gap-1 h-32 overflow-x-auto" aria-hidden="true">
                     {timeline.map((t) => (
                       <div key={t.date} className="flex flex-col items-center gap-1 min-w-[28px]" title={`${t.date}: ${t.submissions} submission(s), ${pct(t.accuracy)} accepted`}>
-                        <span className="text-[10px] text-quiet">{t.submissions}</span>
+                        <span className="text-[11px] text-sub">{t.submissions}</span>
                         <div
                           className="w-6 rounded-t bg-accent"
                           style={{ height: `${Math.max(4, Math.round(((t.submissions || 0) / maxSubs) * 100))}px`, opacity: 0.35 + 0.65 * (t.accuracy || 0) }}
                         />
-                        <span className="text-[9px] text-quiet">{t.date.slice(5)}</span>
+                        <span className="text-[11px] text-sub">{t.date.slice(5)}</span>
                       </div>
                     ))}
                   </div>
@@ -165,11 +176,11 @@ export default function MyProgressPage() {
                 <Link to="/submissions" className="text-xs text-accent hover:underline">View all</Link>
               </header>
               <div className="table" style={{ overflowX: "auto" }}>
-                <div className="row labels" style={{ minWidth: 640 }}>
+                <div className="row labels row--6" style={{ minWidth: 640 }}>
                   <span>Problem</span><span>Verdict</span><span>Tests</span><span>Time</span><span>Memory</span><span>Date</span>
                 </div>
                 {data.recentSubmissions.map((s) => (
-                  <Link to={`/questions/${s.problemId}`} className="row" key={s.submissionId} style={{ minWidth: 640 }}>
+                  <Link to={`/questions/${s.problemId}`} className="row row--6" key={s.submissionId} style={{ minWidth: 640 }}>
                     <span><strong>{s.problemTitle || `Problem #${s.problemId}`}</strong><small>{s.moduleName || ""}</small></span>
                     <span><span className={`difficulty ${verdictColor(s.verdict)}`}>{s.verdict}</span></span>
                     <span>{s.passedTestCases ?? "-"}/{s.totalTestCases ?? "-"}</span>
@@ -187,11 +198,11 @@ export default function MyProgressPage() {
   );
 }
 
-function StatCard({ icon, label, value, detail }) {
+function StatCard({ icon, label, value }) {
   return (
     <article>
       <span><Icon name={icon} /></span>
-      <div><small>{label}</small><strong>{value}</strong><em>{detail}</em></div>
+      <div><small>{label}</small><strong>{value}</strong></div>
     </article>
   );
 }

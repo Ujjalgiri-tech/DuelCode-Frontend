@@ -15,7 +15,7 @@ export function CardTitle({ children, className }) {
 }
 
 export function CardContent({ children, className }) {
-  return <div className={className || ""}>{children}</div>;
+  return <div className={`card-content${className ? " " + className : ""}`}>{children}</div>;
 }
 
 export function CardFooter({ children, className }) {

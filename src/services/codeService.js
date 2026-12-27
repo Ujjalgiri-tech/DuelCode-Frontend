@@ -18,6 +18,8 @@ export const codeService = {
     return api.get("/api/code/languages");
   },
 
+  // Online Compiler Execution Integration
+  // Custom Input Execution Workflow: sends source code + custom input only.
   /** Run against custom input only. */
   run({ sourceCode, language, languageId, input, problemId, timeLimitSeconds, memoryLimitMb }) {
     const payload = {
@@ -57,6 +59,7 @@ export const codeService = {
     }));
   },
 
+  // Official Submission Evaluation Workflow
   /** Judge against the problem's database test cases. */
   submit({ problemId, questionId, sourceCode, language, languageId, programmingLanguage }) {
     if (language) {

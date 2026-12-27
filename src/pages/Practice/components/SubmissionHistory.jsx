@@ -116,18 +116,18 @@ export function SubmissionHistory({ problemId, refreshKey = 0 }) {
                   </span>
                   <span className="text-quiet">#{s.id}</span>
                 </div>
-                <div className="mt-0.5 text-[10px] text-quiet">
+                <div className="mt-0.5 text-xs text-sub">
                   {LANGUAGE_LABEL[s.programmingLanguage] || s.programmingLanguage || "-"}
                   {s.totalTestCases != null ? ` · ${s.passedTestCases ?? 0}/${s.totalTestCases} tests` : ""}
                   {s.executionTime != null ? ` · ${s.executionTime}s` : ""}
                   {s.memoryUsed != null ? ` · ${formatKb(s.memoryUsed)}` : ""}
                 </div>
               </div>
-              <span className="text-[10px] text-quiet">{formatDateTime(s.submittedAt)}</span>
+              <span className="text-[11px] text-sub">{formatDateTime(s.submittedAt)}</span>
             </button>
             {isOpen && (
               <div className="border-t border-border px-3 py-2">
-                <div className="mb-1 flex items-center justify-between text-[10px] uppercase tracking-wider text-quiet">
+                <div className="mb-1 flex items-center justify-between text-[11px] uppercase tracking-wider text-sub">
                   <span>Source code</span>
                   <span>{VERDICT_TONE[s.verdict] || "default"}</span>
                 </div>

@@ -113,9 +113,9 @@ export default function SolvedPage() {
               <div className="p-4"><EmptyState title="No accepted submissions yet" description="Solve problems to see them here." /></div>
             ) : (
               <div className="table" style={{ overflowX: "auto" }}>
-                <div className="row labels" style={{ minWidth: 640 }}><span>Problem</span><span>Difficulty</span><span>Language</span><span>Solved at</span><span>Attempts</span></div>
+                <div className="row labels row--5" style={{ minWidth: 640 }}><span>Problem</span><span>Difficulty</span><span>Language</span><span>Solved at</span><span>Attempts</span></div>
                 {solvedProblems.map((s) => (
-                  <Link to={`/questions/${s.problemId}`} className="row" key={s.problemId} style={{ minWidth: 640 }}>
+                  <Link to={`/questions/${s.problemId}`} className="row row--5" key={s.problemId} style={{ minWidth: 640 }}>
                     <span><strong>{s.title}</strong><small>{s.moduleName || `#${s.problemId}`}</small></span>
                     <span><span className={`difficulty ${(s.difficulty || "default").toLowerCase()}`}>{s.difficulty || "?"}</span></span>
                     <span>{LANGUAGE_LABEL[s.language] || s.language || "-"}</span>

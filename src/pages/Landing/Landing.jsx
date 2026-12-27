@@ -9,17 +9,19 @@ import {
 import { LandingNavbar } from "../../components/landing/LandingNavbar";
 import { LandingFooter } from "../../components/landing/LandingFooter";
 import { HeroVisual } from "../../components/landing/HeroVisual";
-import { LevelJourney } from "../../components/landing/LevelJourney";
+import { LandingModules } from "../../components/landing/LandingModules";
 import { Reveal, SectionHeading } from "../../components/landing/Reveal";
 import CodeShowcaseLazy from "../../components/landing/CodeShowcaseLazy";
 import { jumpToTop, scrollToId } from "../../components/landing/scroll";
 import { useAuthModal } from "../../context/useAuthModal";
+import { useAuth } from "../../context/AuthContext";
 import { questionService } from "../../services/questionService";
 import { codeService } from "../../services/codeService";
+import { moduleService } from "../../services/moduleService";
 import { unwrap } from "../../services/api";
 import {
   ADAPTIVE_METRICS, HOW_IT_WORKS_STEPS, LANGUAGES_PREVIEW, LEVELS_PREVIEW,
-  SKILL_DEMO, XP_FEATURES,
+  MODULES_PREVIEW, SKILL_DEMO, XP_FEATURES,
 } from "../../data/landingPreview";
 import "../../styles/landing.css";
 
@@ -52,9 +54,13 @@ export default function LandingPage() {
   const location = useLocation();
   const reduce = useReducedMotion();
   const { openRegister } = useAuthModal();
+  const { user } = useAuth();
   const [levels, setLevels] = useState(LEVELS_PREVIEW);
   const [catalogSource, setCatalogSource] = useState("preview");
   const [languages, setLanguages] = useState(LANGUAGES_PREVIEW);
+  const [modules, setModules] = useState(MODULES_PREVIEW);
+  const [modulesSource, setModulesSource] = useState("preview");
+  const [modulesLoading, setModulesLoading] = useState(true);
 
   // Fetch the real public level catalog and executable language list. On
   // failure keep clearly labeled preview content; never fake user progress.
@@ -97,6 +103,43 @@ export default function LandingPage() {
     }).catch(() => { /* keep preview fallbacks */ });
     return () => { active = false; };
   }, []);
+
+  // Landing Levels section: signed-in users see their own module progress from
+  // /api/modules/overview; guests see the public module catalog from
+  // /api/public/modules. If either fails, keep the clearly labelled preview.
+  const userId = user?.id;
+  const userEmail = user?.email;
+  const isGuest = !userId && !userEmail;
+  useEffect(() => {
+    let active = true;
+    setModulesLoading(true);
+    const request = isGuest
+      ? (typeof moduleService.publicOverview === "function"
+        ? moduleService.publicOverview()
+        : Promise.reject(new Error("Public modules unavailable")))
+      : moduleService.overview();
+    Promise.resolve(request)
+      .then((res) => {
+        if (!active) return;
+        const list = unwrap(res);
+        if (Array.isArray(list) && list.length) {
+          setModules(list);
+          setModulesSource("backend");
+        } else {
+          setModules(MODULES_PREVIEW);
+          setModulesSource("preview");
+        }
+      })
+      .catch(() => {
+        if (!active) return;
+        setModules(MODULES_PREVIEW);
+        setModulesSource("preview");
+      })
+      .finally(() => {
+        if (active) setModulesLoading(false);
+      });
+    return () => { active = false; };
+  }, [isGuest, userId, userEmail]);
 
   // Logo / nav return and section-link scroll behavior.
   useEffect(() => {
@@ -209,8 +252,14 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* ---------- LEVEL JOURNEY ---------- */}
-        <LevelJourney levels={levels} catalogSource={catalogSource} />
+        {/* ---------- LEARNING MODULES (Levels) ---------- */}
+        <LandingModules
+          modules={modules}
+          loading={modulesLoading}
+          source={modulesSource}
+          isGuest={isGuest}
+          onGuestStart={openRegister}
+        />
 
         {/* ---------- HOW IT WORKS ---------- */}
         <section id="how-it-works" className="dc-section dc-how-section" aria-labelledby="dc-how-title">

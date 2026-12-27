@@ -1,136 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  ArrowLeft, ArrowRight, ArrowUpDown, BookOpen, Boxes, Brain, CheckCircle2, Code2, Database,
-  GitBranch, Hash, Layers, LayoutGrid, Link2, ListOrdered, MoveHorizontal, PanelRight, Repeat,
-  Search, Share2, Sparkles, Target, Type,
+  ArrowLeft, ArrowRight, BookOpen, CheckCircle2, Sparkles, Target,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { moduleService } from "../../services/moduleService";
 import { unwrap } from "../../services/api";
+import { ModuleCard } from "../../components/learning/ModuleCard";
 import "./Modules.css";
-
-const ICONS = {
-  layers: Layers,
-  listOrdered: ListOrdered,
-  link: Link2,
-  gitBranch: GitBranch,
-  type: Type,
-  hash: Hash,
-  database: Database,
-  brain: Brain,
-  blocks: Boxes,
-  search: Search,
-  arrowUpDown: ArrowUpDown,
-  share2: Share2,
-  repeat: Repeat,
-  grid2x2: LayoutGrid,
-  target: Target,
-  moveHorizontal: MoveHorizontal,
-  panelRight: PanelRight,
-  code: Code2,
-};
-
-const TONES = new Set([
-  "indigo", "sky", "violet", "emerald", "cyan", "pink", "blue", "rose",
-  "amber", "teal", "orange", "fuchsia", "purple", "yellow", "lime", "slate",
-]);
-
-function toneOf(card) {
-  return TONES.has(card?.tone) ? card.tone : "indigo";
-}
-
-function ModuleArt({ icon, tone, index }) {
-  const ArtIcon = ICONS[icon] || Code2;
-  return (
-    <div className="dc-module-card__art">
-      <svg className="dc-module-card__pattern" viewBox="0 0 150 110" fill="none" aria-hidden="true">
-        <circle cx="118" cy="22" r="44" stroke="currentColor" strokeWidth="1.2" />
-        <circle cx="118" cy="22" r="29" stroke="currentColor" strokeWidth="1.2" strokeDasharray="4 5" />
-        <path d="M64 96 96 64m0 0h-22m22 0v22" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-        <rect x="74" y="8" width="58" height="40" rx="10" stroke="currentColor" strokeWidth="1.1" />
-        <path d="M84 20h20M84 28h32M84 36h14" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
-      </svg>
-      <span className="dc-module-card__icon"><ArtIcon size={24} aria-hidden="true" /></span>
-      <span className="dc-module-card__number">Module {String(index + 1).padStart(2, "0")}</span>
-    </div>
-  );
-}
-
-function ModuleCard({ card, index }) {
-  const icon = ICONS[card.icon] || Code2;
-  const IconCmp = icon;
-  const total = Number(card.totalQuestions) || 0;
-  const solved = Number(card.solvedCount) || 0;
-  const pct = Math.max(0, Math.min(100, Number(card.progressPercent) || 0));
-  const hasQuestions = total > 0;
-
-  return (
-    <article
-      className={`dc-module-card dc-tone-${toneOf(card)}`}
-      aria-label={`${card.displayName || card.name} module`}
-    >
-      <ModuleArt icon={card.icon} tone={toneOf(card)} index={index} />
-      <div className="dc-module-card__body">
-        <div>
-          <h2 className="dc-module-card__name">{card.displayName || card.name}</h2>
-          <p className="dc-module-card__desc">{card.description}</p>
-        </div>
-
-        <div className="dc-module-card__difficulty" aria-label="Question counts by difficulty">
-          <span className="dc-diff-chip dc-diff-chip--total">Total {total}</span>
-          <span className="dc-diff-chip dc-diff-chip--easy">Easy {Number(card.easyCount) || 0}</span>
-          <span className="dc-diff-chip dc-diff-chip--medium">Medium {Number(card.mediumCount) || 0}</span>
-          <span className="dc-diff-chip dc-diff-chip--hard">Hard {Number(card.hardCount) || 0}</span>
-        </div>
-
-        <div>
-          <div className="dc-module-card__progress-row">
-            <span>
-              <strong>{solved}</strong> of {total} solved
-              {Number(card.overallAccuracy) > 0 || card.overallAccuracy === 0 ? (
-                <span> · {card.overallAccuracy}% accuracy</span>
-              ) : null}
-            </span>
-            <span className="dc-progress-pct">{pct}%</span>
-          </div>
-          <div
-            className="dc-progress-track"
-            role="progressbar"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={pct}
-            aria-label={`${card.displayName || card.name} progress`}
-            style={{ marginTop: 7 }}
-          >
-            <div className="dc-progress-fill" style={{ width: `${pct}%` }} />
-          </div>
-        </div>
-
-        <div className="dc-module-card__footer">
-          {hasQuestions ? (
-            <Link
-              to={`/levels/module/${card.id}`}
-              className="dc-module-btn dc-module-btn--wide"
-              aria-label={`Start learning ${card.displayName || card.name} module`}
-            >
-              Start Learning
-              <ArrowRight size={15} aria-hidden="true" />
-            </Link>
-          ) : (
-            <>
-              <button type="button" className="dc-module-btn dc-module-btn--wide" disabled>
-                <IconCmp size={15} aria-hidden="true" />
-                Coming Soon
-              </button>
-              <span className="dc-module-card__empty-hint">No questions yet</span>
-            </>
-          )}
-        </div>
-      </div>
-    </article>
-  );
-}
 
 /**
  * Level page - independent learning modules.

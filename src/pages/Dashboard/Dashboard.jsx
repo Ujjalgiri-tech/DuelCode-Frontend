@@ -24,6 +24,7 @@ export default function DashboardPage() {
   const [progress, setProgress] = useState(null);
   const [recommendation, setRecommendation] = useState(null);
 
+  // Next Question Recommendation Workflow: reads the backend-computed recommendation and progress.
   useEffect(() => {
     (async () => {
       const results = await Promise.allSettled([
@@ -45,6 +46,23 @@ export default function DashboardPage() {
   const hasHistory = (profile.completedSubmissions || 0) > 0;
   const weakest = progress?.weakestTopics || [];
   const strongest = progress?.strongestTopics || [];
+  // The backend returns top-5 and bottom-5 lists that overlap when only a few
+  // topics have attempts. Show each topic once: top 3 as strongest, and at most
+  // 3 different remaining topics as weakest. No new scores are calculated here.
+  const attemptedTopics = (progress?.topics || []).filter(
+    (t) => (t.questionsAttempted || 0) > 0 && t.moduleName
+  );
+  const fallbackTopics = [...strongest, ...weakest]
+    .filter((t) => t && t.moduleName)
+    .filter((t, i, arr) => arr.findIndex((x) => x.moduleId === t.moduleId) === i);
+  const sortedTopics = [...(attemptedTopics.length ? attemptedTopics : fallbackTopics)].sort(
+    (a, b) => (Number(b.skillScore) || 0) - (Number(a.skillScore) || 0)
+  );
+  const strongestTopics = sortedTopics.slice(0, 3);
+  const strongestIds = new Set(strongestTopics.map((t) => t.moduleId));
+  const weakestTopics = sortedTopics.length > 3
+    ? sortedTopics.slice(-3).reverse().filter((t) => !strongestIds.has(t.moduleId))
+    : [];
   const recent = progress?.recentSubmissions || [];
   const timeline = progress?.timeline || [];
   const maxSubs = Math.max(1, ...timeline.map((t) => t.submissions || 0));
@@ -66,14 +84,13 @@ export default function DashboardPage() {
       {error && <div className="mb-4"><Alert type="error">{error}</Alert></div>}
 
       <div className="stats">
-        <StatCard icon="graduation" label="Current learning level" value={profile.overallLevel || "BEGINNER"} detail={profile.assessmentCompleted ? "Assessment completed" : "Assessment pending"} />
-        <StatCard icon="target" label="Overall accuracy" value={pct(profile.overallAccuracy)} detail={`${profile.acceptedSubmissions || 0} accepted of ${profile.completedSubmissions || 0} completed`} />
-        <StatCard icon="check" label="Problems solved" value={profile.problemsSolved || 0} detail={`${profile.totalSubmissions || 0} total submissions`} />
-        <StatCard icon="flame" label="Current streak" value={`${progress?.currentStreakDays || 0} day${progress?.currentStreakDays === 1 ? "" : "s"}`} detail={`${progress?.activeDays || 0} active day(s)`} />
+        <StatCard icon="graduation" label="Current learning level" value={profile.overallLevel || "BEGINNER"} />
+        <StatCard icon="target" label="Overall accuracy" value={pct(profile.overallAccuracy)} />
+        <StatCard icon="check" label="Problems solved" value={profile.problemsSolved || 0} />
+        <StatCard icon="flame" label="Current streak" value={`${progress?.currentStreakDays || 0} day${progress?.currentStreakDays === 1 ? "" : "s"}`} />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mt-4">
-        {/* AI RECOMMENDED NEXT QUESTION — the primary component */}
         <Card className="lg:col-span-2">
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2">
@@ -102,24 +119,23 @@ export default function DashboardPage() {
           </CardContent>
         </Card>
 
-        {/* Topics snapshot */}
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Strongest &amp; weakest topics</CardTitle>
-            <Link to="/progress" className="text-xs text-accent hover:underline">Full progress</Link>
+            <Link to="/progress" className="text-xs font-medium text-accent hover:underline">Details</Link>
           </CardHeader>
-          <CardContent className="space-y-3">
-            {strongest.length === 0 && weakest.length === 0 ? (
+          <CardContent>
+            {strongestTopics.length === 0 ? (
               <p className="text-sm text-sub">No topic data yet — it is measured from your submissions.</p>
             ) : (
-              <>
-                {strongest.slice(0, 3).map((t) => (
-                  <TopicRow key={`s-${t.moduleId}`} topic={t} tone="strong" />
+              <div className="space-y-4">
+                {strongestTopics.map((t) => (
+                  <TopicRow key={`s-${t.moduleId ?? t.moduleName}`} topic={t} tone="strong" />
                 ))}
-                {weakest.slice(0, 3).map((t) => (
-                  <TopicRow key={`w-${t.moduleId}`} topic={t} tone="weak" />
+                {weakestTopics.map((t) => (
+                  <TopicRow key={`w-${t.moduleId ?? t.moduleName}`} topic={t} tone="weak" />
                 ))}
-              </>
+              </div>
             )}
           </CardContent>
         </Card>
@@ -138,9 +154,9 @@ export default function DashboardPage() {
               <div className="flex items-end gap-1 h-28 overflow-x-auto" aria-hidden="true">
                 {timeline.map((t) => (
                   <div key={t.date} className="flex flex-col items-center gap-1 min-w-[26px]" title={`${t.date}: ${t.submissions} submission(s), ${pct(t.accuracy)} accepted`}>
-                    <span className="text-[10px] text-quiet">{t.submissions}</span>
+                    <span className="text-[11px] text-sub">{t.submissions}</span>
                     <div className="w-5 rounded-t bg-accent" style={{ height: `${Math.max(4, Math.round(((t.submissions || 0) / maxSubs) * 84))}px`, opacity: 0.35 + 0.65 * (t.accuracy || 0) }} />
-                    <span className="text-[9px] text-quiet">{t.date.slice(5)}</span>
+                    <span className="text-[11px] text-sub">{t.date.slice(5)}</span>
                   </div>
                 ))}
               </div>
@@ -168,7 +184,7 @@ export default function DashboardPage() {
                   <li key={s.submissionId} className="flex items-center justify-between gap-2 text-sm">
                     <Link to={`/questions/${s.problemId}`} className="min-w-0">
                       <span className="font-medium text-text-h block truncate">{s.problemTitle || `Problem #${s.problemId}`}</span>
-                      <small className="text-quiet">{formatDateTime(s.submittedAt)}</small>
+                      <small className="text-xs text-sub">{formatDateTime(s.submittedAt)}</small>
                     </Link>
                     <span className={`difficulty ${verdictColor(s.verdict)}`}>{s.verdict}</span>
                   </li>
@@ -183,22 +199,26 @@ export default function DashboardPage() {
 }
 
 function TopicRow({ topic, tone }) {
+  const accuracy = Math.max(0, Math.min(100, Math.round((Number(topic.accuracy) || 0) * 100)));
   return (
-    <div>
-      <div className="flex justify-between text-sm mb-1">
-        <span className="font-medium">{topic.moduleName}</span>
-        <span className="text-xs text-sub">{tone === "strong" ? "Strongest" : "Weakest"} · {pct(topic.accuracy)} · score {Math.round(topic.skillScore || 0)}</span>
+    <div className="dc-topic-row" title={`Skill score: ${Math.round(Number(topic.skillScore) || 0)} / 100`}>
+      <div className="dc-topic-row__head">
+        <span className="dc-topic-row__name">{topic.moduleName}</span>
+        <span className="dc-topic-row__meta">
+          <span className="dc-topic-row__label">{tone === "strong" ? "Strongest" : "Weakest"}</span>
+          <span className="dc-topic-row__pct">{pct(topic.accuracy)}</span>
+        </span>
       </div>
-      <div className="progress"><i style={{ width: `${Math.round((topic.accuracy || 0) * 100)}%` }} /></div>
+      <div className="progress"><i style={{ width: `${accuracy}%` }} /></div>
     </div>
   );
 }
 
-function StatCard({ icon, label, value, detail }) {
+function StatCard({ icon, label, value }) {
   return (
     <article>
       <span><Icon name={icon} /></span>
-      <div><small>{label}</small><strong>{value}</strong><em>{detail}</em></div>
+      <div><small>{label}</small><strong>{value}</strong></div>
     </article>
   );
 }

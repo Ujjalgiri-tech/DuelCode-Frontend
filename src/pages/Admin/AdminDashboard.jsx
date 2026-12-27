@@ -64,13 +64,13 @@ export default function AdminDashboardPage() {
 function StatCard({ label, value, icon, accent }) {
   return (
     <Card>
-      <CardContent className="px-4 py-3">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-xs text-text/60">{label}</p>
-            <p className="text-lg font-bold text-text-h">{value}</p>
+      <CardContent className="px-4 py-4">
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[13px] font-medium text-sub">{label}</p>
+            <p className="mt-1 text-2xl font-bold leading-tight text-text-h">{value}</p>
           </div>
-          <div className={`w-8 h-8 rounded-md flex items-center justify-center ${accent}`}>{icon}</div>
+          <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${accent}`}>{icon}</div>
         </div>
       </CardContent>
     </Card>

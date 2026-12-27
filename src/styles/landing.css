@@ -673,7 +673,7 @@
   background: rgba(52, 211, 153, 0.1);
   border: 1px solid rgba(52, 211, 153, 0.24);
   color: #6ee7b7;
-  font-size: 10px;
+  font-size: 11.5px;
   font-weight: 600;
 }
 
@@ -767,7 +767,7 @@
   gap: 4px;
   padding: 3px 7px;
   border-radius: 999px;
-  font-size: 10px;
+  font-size: 11.5px;
   font-weight: 700;
 }
 
@@ -800,7 +800,7 @@
 
 .dc-term-meta {
   color: #7f90ac;
-  font-size: 10px;
+  font-size: 11.5px;
 }
 
 .dc-hero-aside {
@@ -831,7 +831,7 @@
 
 .dc-panel-label small {
   color: #6b7d9c;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 500;
   text-transform: uppercase;
   letter-spacing: 0.08em;
@@ -888,7 +888,7 @@
   gap: 6px 10px;
   margin-top: 8px;
   color: #8292ae;
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .dc-mini-legend span {
@@ -935,7 +935,7 @@
 .dc-hero-panel--result small {
   display: block;
   margin-top: 2px;
-  font-size: 9px;
+  font-size: 11px;
   color: #7f90ac;
   line-height: 1.4;
 }
@@ -969,7 +969,7 @@
   justify-content: space-between;
   gap: 6px;
   color: #fcd34d;
-  font-size: 10px;
+  font-size: 11.5px;
   font-weight: 600;
 }
 
@@ -981,7 +981,7 @@
 
 .dc-xp-row small {
   color: #7f90ac;
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .dc-float {
@@ -1004,8 +1004,8 @@
 }
 
 .dc-float--done {
-  bottom: 4%;
-  left: -3%;
+  bottom: -40px;
+  left: -2%;
 }
 
 .dc-float-icon {
@@ -1034,7 +1034,7 @@
   display: block;
   margin-top: 2px;
   color: #8292ae;
-  font-size: 9px;
+  font-size: 11px;
 }
 
 /* ---------- trust strip ---------- */
@@ -1300,7 +1300,7 @@
   align-items: center;
   padding: 3px 8px;
   border-radius: 999px;
-  font-size: 10px;
+  font-size: 11.5px;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -1629,7 +1629,7 @@
 .dc-panel-kicker {
   display: block;
   color: var(--dc-quiet);
-  font-size: 10px;
+  font-size: 11.5px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.12em;
@@ -1654,7 +1654,7 @@
   background: rgba(251, 191, 36, 0.12);
   border: 1px solid rgba(251, 191, 36, 0.24);
   color: #fcd34d;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.08em;
 }
@@ -1956,7 +1956,7 @@
   gap: 4px;
   padding: 3px 7px;
   border-radius: 999px;
-  font-size: 10px;
+  font-size: 11.5px;
   font-weight: 700;
 }
 
@@ -2205,7 +2205,7 @@
   border: 1px solid var(--dc-border);
   background: rgba(12, 19, 38, 0.72);
   color: #b9c5dc;
-  font-size: 10px;
+  font-size: 11.5px;
   font-weight: 600;
 }
 
@@ -2504,7 +2504,7 @@
 
 .dc-footer-note {
   color: #51617f;
-  font-size: 10px;
+  font-size: 11.5px;
   line-height: 1.5;
 }
 
@@ -2814,7 +2814,7 @@
   gap: 5px;
   margin-top: 2px;
   color: #6f81a0;
-  font-size: 10px;
+  font-size: 11.5px;
 }
 
 .dc-shared-progress {
@@ -3049,13 +3049,13 @@
   justify-content: space-between;
   margin-bottom: 5px;
   color: var(--dc-quiet);
-  font-size: 10px;
+  font-size: 11.5px;
 }
 
 .dc-board-progress-label strong {
   color: #cbd5e1;
   font-family: var(--dc-font-mono);
-  font-size: 10px;
+  font-size: 11.5px;
 }
 
 .dc-board-toolbar {
@@ -3108,7 +3108,7 @@
   gap: 4px;
   padding: 3px 7px;
   border-radius: 999px;
-  font-size: 10px;
+  font-size: 11.5px;
   font-weight: 700;
 }
 
@@ -3165,7 +3165,7 @@
   display: block;
   margin-bottom: 3px;
   color: #6f81a0;
-  font-size: 9px;
+  font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 0.09em;
 }
@@ -3179,7 +3179,7 @@
   flex-wrap: wrap;
   gap: 7px 12px;
   color: #94a3b8;
-  font-size: 10px;
+  font-size: 11.5px;
 }
 
 .dc-board-metrics span {
@@ -3207,7 +3207,7 @@
   border: 0;
   padding: 0;
   color: #8292ae;
-  font-size: 10px;
+  font-size: 11.5px;
 }
 
 .dc-arena-text-btn:hover {
@@ -3219,7 +3219,7 @@
   align-items: center;
   gap: 4px;
   color: #687a99;
-  font-size: 10px;
+  font-size: 11.5px;
 }
 
 .dc-compare {
@@ -3547,7 +3547,7 @@
   }
   .dc-journey-legend {
     gap: 9px;
-    font-size: 10px;
+    font-size: 11.5px;
   }
   .dc-how-grid {
     grid-template-columns: 1fr;

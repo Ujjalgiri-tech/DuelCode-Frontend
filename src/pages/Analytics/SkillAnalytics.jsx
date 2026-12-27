@@ -46,6 +46,8 @@ function formatKb(kb) {
  * ratings, adaptive next-best-challenge recommendations and progress. Every
  * value comes from the backend /api/skills/overview and /api/learning data.
  */
+// Sliding Window Analysis Integration
+// Renders the per-skill sliding-window ratings computed by SkillEvaluationService.
 export default function SkillAnalyticsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -53,6 +55,7 @@ export default function SkillAnalyticsPage() {
   const [progress, setProgress] = useState(null);
   const [levelMap, setLevelMap] = useState(null);
 
+  // Fetches sliding-window skill ratings, performance metrics and progress data.
   const load = async () => {
     setLoading(true);
     setError(null);
@@ -136,10 +139,10 @@ export default function SkillAnalyticsPage() {
       ) : (
         <>
           <div className="stats">
-            <Stat icon="target" label="Problems attempted" value={perf.totalProblemsAttempted ?? 0} detail={`${perf.totalOfficialSubmissions ?? 0} official submissions`} />
-            <Stat icon="check" label="Unique problems solved" value={perf.uniqueProblemsSolved ?? 0} detail={`${perf.acceptedSubmissions ?? 0} accepted`} />
-            <Stat icon="chart" label="Acceptance rate" value={pct(perf.acceptanceRate)} detail={`Recent accuracy ${pct(perf.recentAccuracy)}`} />
-            <Stat icon="flame" label="Current streak" value={`${perf.currentStreakDays ?? 0}d`} detail={`${perf.activeDays ?? 0} active day(s)`} />
+            <Stat icon="target" label="Problems attempted" value={perf.totalProblemsAttempted ?? 0} />
+            <Stat icon="check" label="Unique problems solved" value={perf.uniqueProblemsSolved ?? 0} />
+            <Stat icon="chart" label="Acceptance rate" value={pct(perf.acceptanceRate)} />
+            <Stat icon="flame" label="Current streak" value={`${perf.currentStreakDays ?? 0}d`} />
           </div>
 
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
@@ -152,9 +155,9 @@ export default function SkillAnalyticsPage() {
                   </p>
                 ) : (
                   <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs" style={{ borderCollapse: "collapse", minWidth: 660 }}>
+                    <table className="w-full text-left text-[13px]" style={{ borderCollapse: "collapse", minWidth: 560 }}>
                       <thead>
-                        <tr className="text-[10px] uppercase tracking-wider text-quiet">
+                        <tr className="text-[11px] uppercase tracking-wider text-quiet">
                           <th className="py-2 pr-3">Skill</th>
                           <th className="py-2 pr-3">Accuracy</th>
                           <th className="py-2 pr-3">Mastery</th>
@@ -199,7 +202,7 @@ export default function SkillAnalyticsPage() {
                     </table>
                   </div>
                 )}
-                <p className="mt-3 text-[11px] text-quiet">
+                <p className="mt-3 text-xs leading-relaxed text-sub">
                   Accuracy = difficulty- and recency-weighted success rate over the latest 20 eligible attempts per skill (latest attempt per problem).
                   Mastery scales accuracy by sample size. Confidence: low ≥ 3, medium ≥ 8, high ≥ 15 attempts.
                 </p>
@@ -219,13 +222,13 @@ export default function SkillAnalyticsPage() {
                       </Link>
                       {r.difficulty && <Badge variant={difficultyColor(r.difficulty)}>{r.difficulty}</Badge>}
                     </div>
-                    <div className="mt-1 text-[11px] text-sub">
+                    <div className="mt-1.5 text-xs text-sub">
                       Skill: <strong className="text-text-h">{r.skill}</strong>
                       {r.mastery != null ? ` · mastery ${Math.round(r.mastery)}/100` : ""}
                       {r.accuracy != null ? ` · accuracy ${pct(r.accuracy)}` : ""}
                     </div>
-                    <p className="mt-2 text-xs leading-relaxed text-sub">{r.reason}</p>
-                    <p className="mt-1 text-[11px] text-quiet">Objective: {r.objective}</p>
+                    <p className="mt-2 text-[13px] leading-relaxed text-sub">{r.reason}</p>
+                    <p className="mt-1 text-xs text-quiet">Objective: {r.objective}</p>
                   </div>
                 ))}
               </CardContent>
@@ -237,7 +240,7 @@ export default function SkillAnalyticsPage() {
               <CardHeader><CardTitle className="text-base">Improving &amp; practice focus</CardTitle></CardHeader>
               <CardContent className="space-y-3 text-sm">
                 <div>
-                  <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-quiet">Improving skills</div>
+                  <div className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-sub">Improving skills</div>
                   {improving.length === 0 ? <p className="text-xs text-sub">No improving skill yet (needs a recent gain of 8+ points over older attempts).</p> : (
                     <div className="flex flex-wrap gap-1.5">
                       {improving.map((s) => <Badge key={s.skill} variant="accepted">{s.skill} · {pct(s.accuracy)}</Badge>)}
@@ -245,7 +248,7 @@ export default function SkillAnalyticsPage() {
                   )}
                 </div>
                 <div>
-                  <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-quiet">Needs practice</div>
+                  <div className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-sub">Needs practice</div>
                   {needsPractice.length === 0 ? <p className="text-xs text-sub">No weak skill detected.</p> : (
                     <div className="flex flex-wrap gap-1.5">
                       {needsPractice.map((s) => <Badge key={s.skill} variant="rejected">{s.skill} · {pct(s.accuracy)}</Badge>)}
@@ -253,7 +256,7 @@ export default function SkillAnalyticsPage() {
                   )}
                 </div>
                 <div>
-                  <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-quiet">Insufficient data</div>
+                  <div className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-sub">Insufficient data</div>
                   {insufficient.length === 0 ? <p className="text-xs text-sub">All measured skills have enough data.</p> : (
                     <div className="flex flex-wrap gap-1.5">
                       {insufficient.map((s) => <Badge key={s.skill}>{s.skill}</Badge>)}
@@ -265,7 +268,7 @@ export default function SkillAnalyticsPage() {
 
             <Card>
               <CardHeader><CardTitle className="text-base">Performance details</CardTitle></CardHeader>
-              <CardContent className="space-y-3 text-xs">
+              <CardContent className="space-y-3 text-[13px]">
                 <div className="grid grid-cols-2 gap-2">
                   <Metric label="Avg active solving time" value={formatSeconds(perf.avgActiveSolvingTimeSeconds)} />
                   <Metric label="Total coding time" value={formatSeconds(perf.totalCodingTimeSeconds)} />
@@ -276,20 +279,20 @@ export default function SkillAnalyticsPage() {
                 </div>
                 {(perf.difficultyStats || []).map((d) => (
                   <div key={d.difficulty}>
-                    <div className="mb-1 flex justify-between">
+                    <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
                       <span className={`difficulty ${String(d.difficulty || "").toLowerCase()}`}>{d.difficulty}</span>
-                      <span className="text-quiet">{pct(d.acceptanceRate)} · {d.submissions} submissions · {d.solvedProblems}/{d.attemptedProblems} solved</span>
+                      <span className="text-xs text-sub">{pct(d.acceptanceRate)} · {d.submissions} submissions · {d.solvedProblems}/{d.attemptedProblems} solved</span>
                     </div>
                     <div className="progress"><i style={{ width: `${Math.max(2, Math.min(100, d.acceptanceRate || 0))}%` }} /></div>
                   </div>
                 ))}
                 {(perf.languageStats || []).length > 0 && (
                   <div className="pt-1">
-                    <div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-quiet">By language</div>
+                    <div className="mb-1 text-xs font-semibold uppercase tracking-wider text-sub">By language</div>
                     {perf.languageStats.map((l) => (
-                      <div key={l.language} className="flex justify-between border-t border-border py-1">
+                      <div key={l.language} className="flex flex-wrap justify-between gap-2 border-t border-border py-1.5">
                         <span>{LANGUAGE_LABEL[l.language] || l.language}</span>
-                        <span className="text-quiet">{pct(l.acceptanceRate)} · {l.accepted}/{l.submissions} accepted</span>
+                        <span className="text-xs text-sub">{pct(l.acceptanceRate)} · {l.accepted}/{l.submissions} accepted</span>
                       </div>
                     ))}
                   </div>
@@ -319,14 +322,13 @@ export default function SkillAnalyticsPage() {
   );
 }
 
-function Stat({ icon, label, value, detail }) {
+function Stat({ icon, label, value }) {
   return (
     <article>
       <span>{icon === "target" ? "◎" : icon === "check" ? "✓" : icon === "chart" ? "▥" : "▲"}</span>
       <div>
         <small>{label}</small>
         <strong>{value}</strong>
-        <em>{detail}</em>
       </div>
     </article>
   );
@@ -334,9 +336,9 @@ function Stat({ icon, label, value, detail }) {
 
 function Metric({ label, value }) {
   return (
-    <div className="rounded-md border border-border bg-bg/40 px-2.5 py-2">
-      <div className="text-[10px] uppercase tracking-wider text-quiet">{label}</div>
-      <div className="mt-0.5 text-sm font-semibold text-text-h">{value}</div>
+    <div className="rounded-lg border border-border bg-bg/40 px-3 py-2.5">
+      <div className="text-[11px] uppercase tracking-wider text-sub">{label}</div>
+      <div className="mt-1 text-sm font-semibold text-text-h">{value}</div>
     </div>
   );
 }

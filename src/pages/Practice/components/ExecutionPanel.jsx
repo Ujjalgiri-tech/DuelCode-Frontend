@@ -52,7 +52,7 @@ function ConsoleBlock({ title, body, tone, testId, emptyText }) {
     if (!emptyText) return null;
     return (
       <div>
-        <span className="mb-0.5 block text-[10px] uppercase tracking-wider text-quiet">{title}</span>
+        <span className="mb-0.5 block text-[11px] uppercase tracking-wider text-sub">{title}</span>
         <p className="text-xs text-sub">{emptyText}</p>
       </div>
     );
@@ -60,7 +60,7 @@ function ConsoleBlock({ title, body, tone, testId, emptyText }) {
   const color = tone === "red" ? "var(--danger)" : tone === "amber" ? "var(--warning)" : "var(--text)";
   return (
     <div>
-      <span className="mb-0.5 block text-[10px] uppercase tracking-wider text-quiet">{title}</span>
+      <span className="mb-0.5 block text-[11px] uppercase tracking-wider text-sub">{title}</span>
       <pre
         data-testid={testId}
         className="max-h-72 overflow-auto whitespace-pre-wrap rounded-md border border-border bg-code-bg p-2.5 font-mono text-[11px]"

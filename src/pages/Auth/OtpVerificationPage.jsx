@@ -46,16 +46,13 @@ export default function OtpVerificationPage() {
   const isLoginMode = mode === "login";
 
   const onSuccess = (data) => {
-    // Token + user already persisted by OtpVerificationForm
-    // Just close modal and show success
+    // OtpVerificationForm already persisted the token and user. Close the
+    // modal, show success, and navigate as a fallback for the modal onClose.
     closeAuthModal();
     successModal.open(
       "Verified Successfully",
       "Your account is now activated. Welcome to DuelCode!"
     );
-    // Navigate to dashboard after modal is closed by user
-    // (the SuccessModal onClose already navigates, but we do it here too
-    // as a fallback if the user doesn't close it immediately)
     navigate("/dashboard", { replace: true });
   };
 

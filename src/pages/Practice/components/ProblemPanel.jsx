@@ -30,7 +30,7 @@ function IoBlock({ label, value }) {
   if (value == null || value === "") return null;
   return (
     <div>
-      <span className="mb-0.5 block text-[10px] uppercase tracking-wider text-quiet">{label}</span>
+      <span className="mb-0.5 block text-[11px] uppercase tracking-wider text-sub">{label}</span>
       <pre className="overflow-x-auto whitespace-pre-wrap rounded-md border border-border bg-code-bg p-2 text-xs text-text">{value}</pre>
     </div>
   );

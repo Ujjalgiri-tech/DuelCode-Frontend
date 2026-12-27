@@ -1,0 +1,103 @@
+/* Landing-page module blocks: reuse Modules.css cards inside the dark landing skin.
+   Dark tokens apply to each module card only; section text follows the page theme. */
+.dc-landing-modules .dc-module-card {
+  --bg: #060a18;
+  --surface: #0c1326;
+  --raised: #101a32;
+  --muted: #15213e;
+  --border: rgba(148, 163, 184, 0.16);
+  --text: #e7edfb;
+  --text-h: #f8fafc;
+  --sub: #9aa8c2;
+  --quiet: #687794;
+  --indigo: #6366f1;
+  --indigo-hover: #818cf8;
+  --indigo-strong: #4f46e5;
+  --indigo-soft: rgba(99, 102, 241, 0.16);
+  --cyan: #22d3ee;
+  --success: #34d399;
+  --warning: #fbbf24;
+  --danger: #fb7185;
+  --success-soft: rgba(52, 211, 153, 0.12);
+  --warning-soft: rgba(251, 191, 36, 0.12);
+  --danger-soft: rgba(251, 113, 133, 0.12);
+  --shadow: 0 18px 40px rgba(0, 0, 0, 0.4);
+  --shadow-sm: 0 8px 22px rgba(0, 0, 0, 0.28);
+}
+
+.dc-landing-modules .dc-modules-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+@media (max-width: 1080px) {
+  .dc-landing-modules .dc-modules-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
+  .dc-landing-modules .dc-modules-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+}
+
+.dc-landing-modules .dc-module-card {
+  height: 100%;
+  background: linear-gradient(170deg, rgba(16, 26, 50, 0.92), rgba(9, 15, 31, 0.94));
+}
+
+.dc-landing-modules__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px 22px;
+  margin: -18px 0 30px;
+}
+
+.dc-landing-modules__stats {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  color: var(--sub);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.dc-landing-modules__stats span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.dc-landing-modules__stats strong { color: var(--text-h); font-weight: 800; }
+.dc-landing-modules__stats svg { color: var(--cyan); }
+
+.dc-landing-modules__foot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  margin-top: 32px;
+  text-align: center;
+}
+.dc-landing-modules__foot p {
+  max-width: 640px;
+  margin: 0;
+  color: var(--quiet);
+  font-size: 12px;
+  line-height: 1.65;
+}
+.dc-landing-modules__foot strong { color: var(--sub); }
+
+/* Keep the landing cards on their dark tone palette even when the app theme is light. */
+.dc-landing-modules .dc-module-card.dc-tone-indigo { --dc-tone: #818cf8; --dc-tone-soft: rgba(129,140,248,.14); --dc-tone-ink: #c7d2fe; }
+.dc-landing-modules .dc-module-card.dc-tone-sky { --dc-tone: #38bdf8; --dc-tone-soft: rgba(56,189,248,.13); --dc-tone-ink: #bae6fd; }
+.dc-landing-modules .dc-module-card.dc-tone-violet { --dc-tone: #a78bfa; --dc-tone-soft: rgba(167,139,250,.14); --dc-tone-ink: #ddd6fe; }
+.dc-landing-modules .dc-module-card.dc-tone-emerald { --dc-tone: #34d399; --dc-tone-soft: rgba(52,211,153,.13); --dc-tone-ink: #a7f3d0; }
+.dc-landing-modules .dc-module-card.dc-tone-cyan { --dc-tone: #22d3ee; --dc-tone-soft: rgba(34,211,238,.12); --dc-tone-ink: #a5f3fc; }
+.dc-landing-modules .dc-module-card.dc-tone-pink { --dc-tone: #f472b6; --dc-tone-soft: rgba(244,114,182,.13); --dc-tone-ink: #fbcfe8; }
+.dc-landing-modules .dc-module-card.dc-tone-blue { --dc-tone: #60a5fa; --dc-tone-soft: rgba(96,165,250,.13); --dc-tone-ink: #bfdbfe; }
+.dc-landing-modules .dc-module-card.dc-tone-rose { --dc-tone: #fb7185; --dc-tone-soft: rgba(251,113,133,.13); --dc-tone-ink: #fecdd3; }
+.dc-landing-modules .dc-module-card.dc-tone-amber { --dc-tone: #fbbf24; --dc-tone-soft: rgba(251,191,36,.13); --dc-tone-ink: #fde68a; }
+.dc-landing-modules .dc-module-card.dc-tone-teal { --dc-tone: #2dd4bf; --dc-tone-soft: rgba(45,212,191,.13); --dc-tone-ink: #99f6e4; }
+.dc-landing-modules .dc-module-card.dc-tone-orange { --dc-tone: #fb923c; --dc-tone-soft: rgba(251,146,60,.13); --dc-tone-ink: #fed7aa; }
+.dc-landing-modules .dc-module-card.dc-tone-fuchsia { --dc-tone: #e879f9; --dc-tone-soft: rgba(232,121,249,.13); --dc-tone-ink: #f5d0fe; }
+.dc-landing-modules .dc-module-card.dc-tone-purple { --dc-tone: #c084fc; --dc-tone-soft: rgba(192,132,252,.13); --dc-tone-ink: #e9d5ff; }
+.dc-landing-modules .dc-module-card.dc-tone-yellow { --dc-tone: #facc15; --dc-tone-soft: rgba(250,204,21,.13); --dc-tone-ink: #fef08a; }
+.dc-landing-modules .dc-module-card.dc-tone-lime { --dc-tone: #a3e635; --dc-tone-soft: rgba(163,230,53,.13); --dc-tone-ink: #d9f99d; }
+.dc-landing-modules .dc-module-card.dc-tone-slate { --dc-tone: #94a3b8; --dc-tone-soft: rgba(148,163,184,.13); --dc-tone-ink: #cbd5e1; }

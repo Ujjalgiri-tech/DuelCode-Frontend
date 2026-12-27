@@ -59,13 +59,13 @@ export default function LeaderboardPage() {
         <Card>
           <CardContent className="p-0">
             <div className="table" style={{ overflowX: "auto" }}>
-              <div className="row labels" style={{ minWidth: 640 }}><span>Rank</span><span>User</span><span>Solved</span><span>Accepted</span><span>Last accepted</span><span></span></div>
+              <div className="row labels row--lead" style={{ minWidth: 640 }}><span>Rank</span><span>User</span><span>Solved</span><span>Accepted</span><span>Last accepted</span><span></span></div>
               {entries.map((e) => {
                 const isMe = e.userId === user?.id;
                 return (
-                  <div className="row" key={e.userId} style={{ minWidth: 640, background: isMe ? "var(--muted)" : undefined }}>
+                  <div className="row row--lead" key={e.userId} style={{ minWidth: 640, background: isMe ? "var(--muted)" : undefined }}>
                     <span><strong>#{e.rank}</strong>{e.rank <= 3 && <small>top</small>}</span>
-                    <span className="flex items-center gap-2"><Avatar name={e.fullName || e.username} /><span><strong>{e.username}</strong><small>{e.fullName}</small></span></span>
+                    <span className="flex items-center gap-2"><Avatar name={e.fullName || e.username} /><span className="flex min-w-0 flex-col"><strong>{e.username}</strong><small>{e.fullName}</small></span></span>
                     <span><strong>{e.score}</strong></span>
                     <span>{e.acceptedCount}</span>
                     <span>{e.lastAcceptedAt ? formatDateTime(e.lastAcceptedAt) : "-"}</span>

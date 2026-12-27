@@ -150,11 +150,11 @@ export function CodeWorkspace({
         <Button variant="outline" onClick={onReset} disabled={busy} type="button">
           <RefreshCw size={15} /> Reset Code
         </Button>
-        <span className="inline-flex items-center gap-1.5 text-[10px] text-quiet" title="Drafts are saved automatically in this browser">
+        <span className="inline-flex items-center gap-1.5 text-[11px] text-sub" title="Drafts are saved automatically in this browser">
           <span className={`h-1.5 w-1.5 rounded-full ${isModified ? "bg-amber-400" : "bg-emerald-400"}`} />
           {isModified ? "Modified · saved locally" : "Saved locally"}
         </span>
-        <span className="hidden text-[10px] text-quiet md:inline">Ctrl/Cmd + Enter = Run</span>
+        <span className="hidden text-[11px] text-sub md:inline">Ctrl/Cmd + Enter = Run</span>
         <div className="ml-auto flex items-center gap-2">
           <Button onClick={onRun} loading={runLoading} disabled={!canRun || runLoading} type="button">
             <Play size={16} /> Run Code
@@ -189,13 +189,13 @@ export function CodeWorkspace({
               <h3 className="text-xs font-semibold text-text-h">Custom input</h3>
               {sampleTestCases.length > 0 && (
                 <div className="flex flex-wrap gap-1">
-                  <span className="text-[10px] uppercase tracking-wider text-quiet">Samples:</span>
+                  <span className="text-[11px] uppercase tracking-wider text-sub">Samples:</span>
                   {sampleTestCases.slice(0, 4).map((tc, i) => (
                     <button
                       key={tc.id ?? i}
                       type="button"
                       onClick={() => onCustomInputChange(tc.input || "")}
-                      className="rounded border border-border px-1.5 py-0.5 text-[10px] text-sub hover:border-accent hover:text-accent"
+                      className="rounded border border-border px-1.5 py-0.5 text-[11px] text-sub hover:border-accent hover:text-accent"
                       title="Load sample input"
                     >
                       Sample {i + 1}
@@ -213,7 +213,7 @@ export function CodeWorkspace({
               aria-label="Custom input"
             />
             <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-              <p className="text-[10px] text-quiet">
+              <p className="text-[11px] text-sub">
                 {guestMode
                   ? "Guest preview: Run executes your code with this input. Sign in or create an account to submit officially."
                   : "Run executes only with this custom input. Submit judges the problem test cases on the server."}
